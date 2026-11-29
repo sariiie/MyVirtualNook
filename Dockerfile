@@ -16,8 +16,7 @@ RUN dotnet restore src/MyVirtualNook.Api/MyVirtualNook.Api.csproj
 COPY . .
 RUN dotnet publish src/MyVirtualNook.Api/MyVirtualNook.Api.csproj \
     -c Release \
-    -o /app/publish \
-    --no-restore
+    -o /app/publish
 
 # ── Runtime stage ────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
