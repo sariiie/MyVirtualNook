@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -22,6 +23,16 @@ builder.Services
 builder.Services.AddAuthorization();
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
+
+// Compress responses — serves pre-compressed Blazor WASM .br files (~75% smaller)
+builder.Services.AddResponseCompression(opts =>
+{
+    opts.EnableForHttps = true;
+    opts.Providers.Add<BrotliCompressionProvider>();
+    opts.Providers.Add<GzipCompressionProvider>();
+    opts.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        ["application/octet-stream", "application/wasm"]);
+});
 
 // The Blazor app runs on a different port (and, when testing on a phone, a different tunnel address),
 // so the browser needs permission to call this server. Dev-friendly setting: tighten it before deploying.
@@ -57,6 +68,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors("nook");
+app.UseResponseCompression();
 app.UseAuthentication();
 app.UseAuthorization();
 
