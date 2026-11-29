@@ -1,0 +1,284 @@
+/* wwwroot/css/nook.css - scrapbook theme, custom scroll panes, and cozy UI polish for My Virtual Nook. */
+
+:root {
+  --blush: #FFD1DC;
+  --lilac: #E0BBE4;
+  --sky: #BDE0FE;
+  --mint: #CDEAC0;
+  --butter: #FFF1B5;
+  --peach: #FFD3B0;
+  --cream: #FFF8F0;
+  --plum: #4A3B5C;
+  --rose: #FF8FAB;
+  --grape: #B794F4;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 200, 0.55) transparent;
+}
+
+body {
+  margin: 0;
+  font-family: Fredoka, "Trebuchet MS", sans-serif;
+  color: var(--plum);
+  background-color: var(--cream);
+  overflow-x: hidden;
+  /* bold watercolor washes + a faint dot pattern across the whole page */
+  background-image:
+    radial-gradient(rgba(74, 59, 92, .07) 1.2px, transparent 1.6px),
+    radial-gradient(circle at 8% 4%, rgba(255, 170, 200, .85) 0, transparent 30%),
+    radial-gradient(circle at 96% 10%, rgba(150, 205, 255, .8) 0, transparent 30%),
+    radial-gradient(circle at 86% 96%, rgba(170, 225, 170, .8) 0, transparent 34%),
+    radial-gradient(circle at 2% 92%, rgba(205, 160, 235, .75) 0, transparent 30%),
+    radial-gradient(circle at 50% 50%, rgba(255, 225, 150, .35) 0, transparent 40%);
+  background-size: 26px 26px, auto, auto, auto, auto, auto;
+  background-attachment: fixed;
+}
+
+/* Custom cozy scrollbars (page + inner scroll panes) */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(255, 179, 199, 0.85), rgba(183, 148, 244, 0.8));
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(255, 143, 171, 0.95), rgba(149, 108, 224, 0.95));
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Sleek inner scroll pane for sidebar nav, entry feeds, and textareas */
+.nook-scroll {
+  overflow-y: auto !important;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(183, 148, 244, 0.7) rgba(74, 59, 92, 0.05);
+}
+
+.nook-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.nook-scroll::-webkit-scrollbar-track {
+  background: rgba(74, 59, 92, 0.04);
+  border-radius: 9999px;
+  margin-block: 4px;
+}
+
+.nook-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #FFB3C7, #B794F4);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+
+.nook-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #FF8FAB, #9A6EE6);
+}
+
+/* Scrollable paper container used for long lists (moods, diary, mail, prompts) */
+.nook-feed-pane {
+  border-radius: 24px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 253, 248, 0.55);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 14px 32px -18px rgba(74, 59, 92, 0.25);
+  padding: 1rem;
+}
+
+/* Mobile horizontal nav: smooth touch scroll without an ugly scrollbar */
+.nook-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nook-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* Sidebar notebook card & active nav styling */
+.nook-sidebar-card {
+  background-color: rgba(255, 253, 248, 0.84);
+  background-image: radial-gradient(rgba(74, 59, 92, .08) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+  backdrop-filter: blur(14px);
+}
+
+.nook-nav-link .nook-nav-dot {
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.nook-nav-link.active .nook-nav-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Prevent unwanted browser focus boxes, text-selection boxes, and caret rings on headings */
+h1, h2, h3, h4, h5, h6, p, span, div {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1:focus, h2:focus, h3:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+::selection {
+  background-color: rgba(255, 182, 208, 0.45);
+  color: var(--plum);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 2px;
+}
+
+/* A sheet of dot-grid paper */
+.paper {
+  position: relative;
+  background-color: #fffdf8;
+  background-image: radial-gradient(rgba(74, 59, 92, .16) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  border-radius: 8px 20px 10px 18px;
+  box-shadow: 0 1px 0 rgba(74, 59, 92, .08), 0 18px 30px -14px rgba(74, 59, 92, .4);
+}
+
+/* Colored paper: same dotted sheet, tinted */
+.paper-blush  { background-color: #FFE0E8; }
+.paper-lilac  { background-color: #F0DDF5; }
+.paper-sky    { background-color: #D6ECFF; }
+.paper-mint   { background-color: #DDF3D4; }
+.paper-butter { background-color: #FFF3BF; }
+.paper-peach  { background-color: #FFE2CC; }
+
+/* Washi tape holding a sheet to the page */
+.tape {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 96px;
+  height: 27px;
+  transform: translateX(-50%) rotate(var(--tape-rot, -3deg));
+  background-color: var(--tape, var(--blush));
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .5) 0 7px, transparent 7px 14px);
+  opacity: .95;
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%);
+  pointer-events: none;
+}
+.tape-blush  { --tape: #FFB3C7; }
+.tape-lilac  { --tape: #D3A8EA; --tape-rot: 2deg; }
+.tape-sky    { --tape: #9ED0FF; --tape-rot: -2deg; }
+.tape-mint   { --tape: #A8DDA0; --tape-rot: 3deg; }
+.tape-butter { --tape: #FFE07A; --tape-rot: -4deg; }
+.tape-peach  { --tape: #FFB98A; --tape-rot: 2deg; }
+
+/* Slight tilts so a grid of sheets feels hand-placed */
+.tilt-a { transform: rotate(-1.2deg); }
+.tilt-b { transform: rotate(1deg); }
+.tilt-c { transform: rotate(-.6deg); }
+
+/* Doodles and stickers that sit still, or drift gently if motion is allowed */
+.floaty { transform: rotate(var(--r, 0deg)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lift { transition: transform .2s ease, box-shadow .2s ease; }
+  .lift:hover { transform: rotate(0deg) translateY(-6px); }
+
+  .floaty { animation: floaty 5s ease-in-out infinite; }
+  .floaty-slow { animation-duration: 7.5s; }
+  .floaty-late { animation-delay: -2.5s; }
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50%      { transform: translateY(-12px) rotate(calc(var(--r, 0deg) + 5deg)); }
+}
+
+/* Photo-strip and polaroid look for the home page collage */
+.polaroid {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 18px 30px -12px rgba(74, 59, 92, .45);
+}
+
+/* Cozy Blazor loading & error states */
+.loading-progress {
+  position: relative;
+  display: block;
+  width: 7rem;
+  height: 7rem;
+  margin: 22vh auto 0 auto;
+}
+
+.loading-progress circle {
+  fill: none;
+  stroke: rgba(224, 187, 228, 0.45);
+  stroke-width: 0.6rem;
+  transform-origin: 50% 50%;
+  transform: rotate(-90deg);
+}
+
+.loading-progress circle:last-child {
+  stroke: #FF8FAB;
+  stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+  transition: stroke-dasharray 0.05s ease-in-out;
+}
+
+.loading-progress-text {
+  text-align: center;
+  font-weight: 600;
+  color: var(--plum);
+  margin-top: -4.4rem;
+}
+
+.loading-progress-text:after {
+  content: var(--blazor-load-percentage-text, "Loading");
+}
+
+#blazor-error-ui {
+  background: var(--butter);
+  color: var(--plum);
+  border-top: 2px solid var(--rose);
+  bottom: 0;
+  box-shadow: 0 -4px 16px rgba(74, 59, 92, 0.15);
+  display: none;
+  left: 0;
+  padding: 0.75rem 1.25rem;
+  position: fixed;
+  width: 100%;
+  z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+  cursor: pointer;
+  position: absolute;
+  right: 1rem;
+  top: 0.65rem;
+}

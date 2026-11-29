@@ -1,0 +1,11 @@
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\bin\Debug\net10.0\MyVirtualNook.Shared.deps.json
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\bin\Debug\net10.0\MyVirtualNook.Shared.dll
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\bin\Debug\net10.0\MyVirtualNook.Shared.pdb
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\MyVirtualNook.Shared.GeneratedMSBuildEditorConfig.editorconfig
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\MyVirtualNook.Shared.AssemblyInfoInputs.cache
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\MyVirtualNook.Shared.AssemblyInfo.cs
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\MyVirtualNook.Shared.csproj.CoreCompileInputs.cache
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\MyVirtualNook.Shared.dll
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\refint\MyVirtualNook.Shared.dll
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\MyVirtualNook.Shared.pdb
+C:\Projects\MyVirtualNook\src\MyVirtualNook.Shared\obj\Debug\net10.0\ref\MyVirtualNook.Shared.dll

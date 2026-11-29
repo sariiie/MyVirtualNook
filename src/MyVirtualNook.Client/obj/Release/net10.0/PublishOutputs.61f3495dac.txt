@@ -1,0 +1,4 @@
+C:\Projects\MyVirtualNook\publish\wwwroot\index.html
+C:\Projects\MyVirtualNook\publish\MyVirtualNook.Client.runtimeconfig.json
+C:\Projects\MyVirtualNook\publish\dotnet.js
+C:\Projects\MyVirtualNook\publish\web.config

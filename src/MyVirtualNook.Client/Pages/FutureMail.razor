@@ -1,0 +1,271 @@
+@page "/mail"
+@inject NookService Nook
+
+<PageTitle>Future Mail - My Virtual Nook</PageTitle>
+
+<div class="relative flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="@Ui.Heading">Future Mail</h1>
+    <p class="mt-3 text-lg text-plum/80">Write a letter or attach a PDF to send to yourself or a friend in 1, 5, or 10 years.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <span class="rounded-full bg-white/80 px-3.5 py-1 text-xs font-medium text-plum/75 shadow-xs ring-1 ring-lilac/40">
+      @(Nook.IsAccountSynced ? "Saved to your account" : "Guest mode · saved on this device")
+    </span>
+  </div>
+  @* Decorative postal stamps & floaties in vacant spaces *@
+  <Doodle Kind="heart" Class="floaty absolute -top-4 right-52 h-10 w-10 hidden sm:block opacity-80" Style="--r:-10deg" />
+  <Doodle Kind="sparkle" Fill="#FFD84D" Class="floaty floaty-slow absolute -top-2 right-16 h-9 w-9 hidden sm:block opacity-80" Style="--r:14deg" />
+  <Doodle Kind="star" Fill="#FFE066" Class="floaty floaty-late absolute -top-3 right-80 h-8 w-8 hidden lg:block opacity-75" Style="--r:-8deg" />
+  <Doodle Kind="flower" Fill="#FFB3D1" Class="floaty absolute -top-1 right-36 h-7 w-7 hidden md:block opacity-80" Style="--r:12deg" />
+</div>
+
+<div class="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+
+  <section class="paper paper-butter tilt-c p-7 pt-9">
+    <span class="tape tape-butter"></span>
+
+    <label class="block">
+      <span class="text-sm font-medium">Send to (email address)</span>
+      <input type="email" @bind="toEmail" @bind:event="oninput" placeholder="you@example.com or friend@example.com" autocomplete="email" class="@($"{Ui.Input} mt-1")" />
+    </label>
+
+    <label class="mt-4 block">
+      <span class="text-sm font-medium">Subject</span>
+      <input @bind="subject" @bind:event="oninput" maxlength="120" placeholder="A letter from your past self" class="@($"{Ui.Input} mt-1")" />
+    </label>
+
+    <label class="mt-4 block">
+      <span class="text-sm font-medium">Your letter</span>
+      <textarea @bind="letter" @bind:event="oninput" rows="7" placeholder="Dear future me / dearest friend..." class="@($"{Ui.Input} nook-scroll mt-1")"></textarea>
+    </label>
+
+    @* PDF Attachment Box *@
+    <div class="mt-4 rounded-2xl border-2 border-dashed border-butter/90 bg-white/50 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-plum/80">
+          <svg class="h-4 w-4 text-plum/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span>Attach a PDF document (optional)</span>
+        </span>
+        <label for="mail-pdf-upload" class="cursor-pointer rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-plum shadow-xs ring-1 ring-lilac/40 transition hover:bg-butter/40">
+          @(string.IsNullOrEmpty(pdfName) ? "Attach PDF" : "Change PDF")
+        </label>
+        <InputFile id="mail-pdf-upload" OnChange="HandlePdfSelected" accept="application/pdf" class="hidden" />
+      </div>
+
+      @if (!string.IsNullOrEmpty(pdfName))
+      {
+        <div class="mt-3 flex items-center justify-between rounded-xl bg-white/90 p-2.5 shadow-xs">
+          <div class="flex items-center gap-2 overflow-hidden">
+            <svg class="h-5 w-5 text-plum/70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span class="truncate text-xs font-semibold text-plum">@pdfName</span>
+          </div>
+          <button type="button" @onclick="ClearPdf" class="text-xs font-medium text-rose hover:underline">Remove</button>
+        </div>
+      }
+    </div>
+
+    <p class="mt-5 text-sm font-medium" id="deliver-label">Deliver in (choose time capsule interval)</p>
+    <div class="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="deliver-label">
+      @foreach (var y in YearOptions)
+      {
+        <button type="button" role="radio" aria-checked="@Ui.B(y == years)" @onclick="() => years = y"
+                class="inline-flex items-center gap-1.5 rounded-full bg-butter px-5 py-2 text-sm transition hover:brightness-95 @(y == years ? "ring-2 ring-plum font-semibold shadow-xs" : "")">
+          <svg class="h-4 w-4 text-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          <span>@YearLabel(y)</span>
+        </button>
+      }
+    </div>
+    <p class="mt-3 text-xs text-plum/80">Scheduled arrival date: <strong class="text-plum">@DeliverOn.ToString("MMMM d, yyyy")</strong></p>
+
+    @if (error is not null)
+    {
+      <p class="mt-4 rounded-2xl bg-blush px-4 py-2 text-sm" role="alert">@error</p>
+    }
+    @if (sealedMessage is not null)
+    {
+      <p class="mt-4 rounded-2xl bg-mint px-4 py-2 text-sm" role="status">@sealedMessage</p>
+    }
+
+    <button type="button" @onclick="Seal" disabled="@busy" class="@($"{Ui.Primary} mt-5 w-full inline-flex items-center justify-center gap-2")">
+      <svg class="h-4 w-4 text-butter" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 2.8 6.4L21.5 9l-5 4.6 1.4 6.9-5.9-3.5-5.9 3.5 1.4-6.9-5-4.6 6.7-.6L12 2Z"/></svg>
+      <span>@(busy ? "Sealing letter..." : "Seal future letter")</span>
+    </button>
+    <p class="mt-3 text-xs text-plum/70">
+      @(Nook.IsAccountSynced
+        ? "Sealed letters are saved securely in your Nook database."
+        : "Sealed letters are saved on this device. Sign in to keep them synced in your Nook database.")
+    </p>
+  </section>
+
+  <section aria-label="Sealed letters" class="nook-feed-pane">
+    <div class="mb-3 flex items-center justify-between px-1">
+      <h2 class="font-hand text-3xl leading-none">Sealed letters</h2>
+      <span class="rounded-full bg-butter px-3 py-0.5 text-xs font-semibold text-plum">@capsules.Count</span>
+    </div>
+
+    @if (loading)
+    {
+      <p class="py-8 text-center text-plum/70">Loading letters...</p>
+    }
+    else if (capsules.Count == 0)
+    {
+      <p class="py-8 text-center text-plum/70">Nothing sealed yet. Write your first letter to the future on the left!</p>
+    }
+    else
+    {
+      <ul class="nook-scroll max-h-[540px] space-y-4 pr-2">
+        @foreach (var c in capsules.OrderBy(x => x.DeliverOn))
+        {
+          <li class="paper flex flex-col gap-2 p-5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-medium text-plum break-words">@(string.IsNullOrWhiteSpace(c.Subject) ? "A letter from your past self" : c.Subject)</p>
+                <p class="mt-0.5 text-xs text-plum/70 break-words">To: @c.ToEmail</p>
+                <p class="mt-1 text-xs font-medium text-plum/80">
+                  Arrives @c.DeliverOn.ToString("MMM d, yyyy") · <span class="text-plum/60">@DaysLeft(c) days remaining</span>
+                </p>
+              </div>
+              <button type="button" @onclick="() => Delete(c.Id)" class="@Ui.Ghost text-xs" aria-label="Delete this letter">Delete</button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(c.AttachmentName) && !string.IsNullOrEmpty(c.AttachmentData))
+            {
+              <div class="mt-2">
+                <a href="@c.AttachmentData" download="@c.AttachmentName"
+                   class="inline-flex items-center gap-2 rounded-xl bg-blush/60 px-3 py-1.5 text-xs font-semibold text-plum shadow-xs ring-1 ring-plum/10 hover:bg-blush">
+                  <svg class="h-3.5 w-3.5 text-plum/70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <span class="truncate max-w-[200px]">@c.AttachmentName</span>
+                  <span class="text-[10px] text-plum/70">Download PDF</span>
+                </a>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>
+
+@code {
+    int nextYear = DateTime.Today.Year + 1;
+    int daysLeft => (new DateTime(DateTime.Today.Year + 1, 1, 1) - DateTime.Today).Days;
+
+    static readonly int[] YearOptions = { 1, 5, 10 };
+
+    List<CapsuleDto> capsules = new();
+    string toEmail = "", subject = "", letter = "";
+    string? pdfName;
+    string? pdfData;
+    int years = 1;
+    bool loading = true;
+    bool busy;
+    string? error, sealedMessage;
+
+    DateOnly DeliverOn => DateOnly.FromDateTime(DateTime.Today.AddYears(years));
+
+    static string YearLabel(int y) => y == 1 ? "1 year" : $"{y} years";
+
+    static int DaysLeft(CapsuleDto c) => Math.Max(0, c.DeliverOn.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            capsules = await Nook.GetCapsulesAsync();
+        }
+        catch
+        {
+            error = "Could not load your sealed letters.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    async Task HandlePdfSelected(InputFileChangeEventArgs e)
+    {
+        error = null;
+        var file = e.File;
+        if (file is null) return;
+
+        if (file.Size > 10 * 1024 * 1024)
+        {
+            error = "Please choose a PDF under 10MB.";
+            return;
+        }
+
+        try
+        {
+            pdfName = file.Name;
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var base64 = Convert.ToBase64String(ms.ToArray());
+            pdfData = $"data:application/pdf;base64,{base64}";
+        }
+        catch (Exception ex)
+        {
+            error = "Failed to load PDF: " + ex.Message;
+        }
+    }
+
+    void ClearPdf()
+    {
+        pdfName = null;
+        pdfData = null;
+    }
+
+    async Task Seal()
+    {
+        error = null;
+        sealedMessage = null;
+
+        if (string.IsNullOrWhiteSpace(toEmail) || !toEmail.Contains('@'))
+        {
+            error = "Enter a valid email address.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(letter) && string.IsNullOrWhiteSpace(pdfData))
+        {
+            error = "Write a letter or attach a PDF to seal.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var created = await Nook.AddCapsuleAsync(DeliverOn, toEmail.Trim(), subject.Trim(), letter.Trim(), pdfName, pdfData);
+            capsules.Add(created);
+            sealedMessage = $"Sealed! It will be delivered on {DeliverOn:MMMM d, yyyy}.";
+            toEmail = "";
+            subject = "";
+            letter = "";
+            ClearPdf();
+        }
+        catch
+        {
+            error = "Could not seal your letter. Try again.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    async Task Delete(Guid id)
+    {
+        error = null;
+        try
+        {
+            await Nook.DeleteCapsuleAsync(id);
+            capsules.RemoveAll(c => c.Id == id);
+        }
+        catch
+        {
+            error = "Could not delete this letter.";
+        }
+    }
+}

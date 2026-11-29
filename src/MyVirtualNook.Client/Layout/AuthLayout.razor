@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+@using MyVirtualNook.Client.Pages
+
+<main class="relative grid min-h-screen place-items-center overflow-hidden p-4 sm:p-6">
+  <div class="pointer-events-none absolute inset-0 mx-auto max-w-4xl" aria-hidden="true">
+    <Doodle Kind="heart" Class="floaty absolute left-4 top-10 h-14 w-14 opacity-85" Style="--r:-12deg" />
+    <Doodle Kind="star" Fill="#FFD84D" Class="floaty floaty-slow absolute right-8 top-12 h-12 w-12 opacity-85" Style="--r:10deg" />
+    <Doodle Kind="flower" Fill="#B9A3F5" Class="floaty floaty-late absolute bottom-10 left-8 h-16 w-16 opacity-85" Style="--r:8deg" />
+    <Doodle Kind="sparkle" Fill="#FFE066" Class="floaty absolute bottom-12 right-6 h-14 w-14 opacity-85" Style="--r:-6deg" />
+  </div>
+
+  <div class="relative z-10 w-full max-w-md">
+    @Body
+  </div>
+</main>

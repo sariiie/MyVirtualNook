@@ -1,0 +1,177 @@
+@page "/login"
+@page "/register"
+@layout AuthLayout
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>@(isRegister ? "Register" : "Sign in") - My Virtual Nook</PageTitle>
+
+<div class="paper p-7 pt-9 sm:p-9">
+  <span class="tape @(isRegister ? "tape-sky" : "tape-blush")"></span>
+
+  <div class="flex items-center justify-between gap-2">
+    <a href="" class="inline-flex items-center gap-1.5 text-sm font-medium text-plum/70 hover:text-plum">
+      <span aria-hidden="true">←</span> Back to My Nook
+    </a>
+    <span class="rounded-full bg-butter px-3 py-0.5 text-xs font-medium text-plum">Nook Account</span>
+  </div>
+
+  <h1 class="mt-4 font-hand text-4xl leading-none text-plum sm:text-5xl">
+    @(isRegister ? "Make your nook" : "Welcome back")
+  </h1>
+  <p class="mt-1.5 text-sm text-plum/70">
+    @(isRegister
+      ? "Create an account to save your moods, plans, diary, and letters."
+      : "Sign in to load your saved moods, planner, diary, and letters.")
+  </p>
+
+  @* Mode switcher *@
+  <div class="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-lilac/25 p-1" role="tablist" aria-label="Account mode">
+    <button type="button" role="tab" aria-selected="@Ui.B(!isRegister)" @onclick="() => SwitchMode(false)"
+            class="rounded-xl py-2 text-sm font-semibold transition @(!isRegister ? "bg-white text-plum shadow-sm" : "text-plum/70 hover:text-plum")">
+      Sign in
+    </button>
+    <button type="button" role="tab" aria-selected="@Ui.B(isRegister)" @onclick="() => SwitchMode(true)"
+            class="rounded-xl py-2 text-sm font-semibold transition @(isRegister ? "bg-white text-plum shadow-sm" : "text-plum/70 hover:text-plum")">
+      Register
+    </button>
+  </div>
+
+  <form @onsubmit="Submit" @onsubmit:preventDefault class="mt-5 space-y-4">
+    @if (isRegister)
+    {
+      <label class="block">
+        <span class="text-sm font-medium">Display name</span>
+        <input type="text" @bind="displayName" @bind:event="oninput" maxlength="60" autocomplete="name"
+               placeholder="What should we call you?"
+               class="@($"{Ui.Input} mt-1")" />
+      </label>
+    }
+
+    <label class="block">
+      <span class="text-sm font-medium">Email</span>
+      <input type="email" @bind="email" @bind:event="oninput" autocomplete="email"
+             placeholder="you@example.com"
+             class="@($"{Ui.Input} mt-1")" />
+    </label>
+
+    <label class="block">
+      <span class="text-sm font-medium">Password</span>
+      <div class="relative mt-1">
+        <input type="@(showPassword ? "text" : "password")" @bind="password" @bind:event="oninput"
+               autocomplete="@(isRegister ? "new-password" : "current-password")"
+               placeholder="@(isRegister ? "At least 6 characters" : "Your password")"
+               class="@($"{Ui.Input} pr-16")" />
+        <button type="button" @onclick="() => showPassword = !showPassword"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-plum/70 hover:bg-lilac/25 hover:text-plum">
+          @(showPassword ? "Hide" : "Show")
+        </button>
+      </div>
+    </label>
+
+    @if (isRegister)
+    {
+      <label class="block">
+        <span class="text-sm font-medium">Confirm password</span>
+        <input type="@(showPassword ? "text" : "password")" @bind="confirmPassword" @bind:event="oninput"
+               autocomplete="new-password" placeholder="Type it again"
+               class="@($"{Ui.Input} mt-1")" />
+      </label>
+    }
+
+    @if (error is not null)
+    {
+      <p class="rounded-2xl bg-blush px-4 py-3 text-sm text-plum" role="alert">@error</p>
+    }
+
+    <button type="submit" disabled="@busy"
+            class="@($"{Ui.Primary} w-full") @(isRegister ? "!bg-sky !shadow-sky/60" : "")">
+      @(busy
+        ? (isRegister ? "Creating your nook..." : "Signing in...")
+        : (isRegister ? "Create account" : "Sign in"))
+    </button>
+  </form>
+</div>
+
+@code {
+    bool isRegister;
+    bool busy;
+    bool showPassword;
+    string displayName = "";
+    string email = "";
+    string password = "";
+    string confirmPassword = "";
+    string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetModeFromUri();
+        await Auth.EnsureInitializedAsync();
+        if (Auth.IsAuthenticated)
+            Nav.NavigateTo("");
+    }
+
+    protected override void OnParametersSet() => SetModeFromUri();
+
+    void SetModeFromUri()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
+        isRegister = string.Equals(path, "register", StringComparison.OrdinalIgnoreCase);
+    }
+
+    void SwitchMode(bool register)
+    {
+        isRegister = register;
+        error = null;
+        Nav.NavigateTo(register ? "register" : "login", replace: true);
+    }
+
+    async Task Submit()
+    {
+        error = null;
+
+        if (isRegister)
+        {
+            if (displayName.Trim().Length < 2)
+            {
+                error = "Please enter a display name (at least 2 characters).";
+                return;
+            }
+            if (password.Length < 6)
+            {
+                error = "Use at least 6 characters for your password.";
+                return;
+            }
+            if (password != confirmPassword)
+            {
+                error = "Passwords do not match.";
+                return;
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            error = "Enter your email and password.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var res = isRegister
+                ? await Auth.RegisterAsync(displayName.Trim(), email.Trim(), password)
+                : await Auth.LoginAsync(email.Trim(), password);
+
+            if (!res.Ok)
+            {
+                error = res.Error ?? "Something went wrong.";
+                return;
+            }
+
+            Nav.NavigateTo("");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

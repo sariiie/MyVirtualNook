@@ -1,0 +1,73 @@
+/* wwwroot/css/nook.css - scrapbook theme for My Virtual Nook.
+   Link it in index.html AFTER the default app.css so the template's Blazor styles stay. */
+
+:root {
+  --blush: #FFD1DC;
+  --lilac: #E0BBE4;
+  --sky: #BDE0FE;
+  --mint: #CDEAC0;
+  --butter: #FFF1B5;
+  --cream: #FFF8F0;
+  --plum: #4A3B5C;
+}
+
+body {
+  margin: 0;
+  font-family: Fredoka, "Trebuchet MS", sans-serif;
+  color: var(--plum);
+  background-color: var(--cream);
+  /* soft watercolor washes in the corners */
+  background-image:
+    radial-gradient(circle at 10% 6%, rgba(255, 209, 220, .65) 0, transparent 34%),
+    radial-gradient(circle at 92% 12%, rgba(189, 224, 254, .6) 0, transparent 32%),
+    radial-gradient(circle at 78% 94%, rgba(205, 234, 192, .6) 0, transparent 36%),
+    radial-gradient(circle at 4% 88%, rgba(224, 187, 228, .55) 0, transparent 32%);
+  background-attachment: fixed;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 3px;
+}
+
+/* A sheet of dot-grid paper */
+.paper {
+  position: relative;
+  background-color: #fffdf8;
+  background-image: radial-gradient(rgba(74, 59, 92, .14) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  border-radius: 6px 16px 8px 14px;
+  box-shadow: 0 1px 0 rgba(74, 59, 92, .08), 0 14px 26px -12px rgba(74, 59, 92, .35);
+}
+
+/* Washi tape holding a sheet to the page. Put <span class="tape tape-blush"></span> inside .paper */
+.tape {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 92px;
+  height: 26px;
+  transform: translateX(-50%) rotate(var(--tape-rot, -3deg));
+  background-color: var(--tape, var(--blush));
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .45) 0 7px, transparent 7px 14px);
+  opacity: .92;
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%);
+  pointer-events: none;
+}
+.tape-blush  { --tape: var(--blush); }
+.tape-lilac  { --tape: var(--lilac); --tape-rot: 2deg; }
+.tape-sky    { --tape: var(--sky); --tape-rot: -2deg; }
+.tape-mint   { --tape: var(--mint); --tape-rot: 3deg; }
+.tape-butter { --tape: var(--butter); --tape-rot: -4deg; }
+
+/* Slight tilts so a grid of sheets feels hand-placed */
+.tilt-a { transform: rotate(-1.2deg); }
+.tilt-b { transform: rotate(1deg); }
+.tilt-c { transform: rotate(-.6deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lift { transition: transform .2s ease, box-shadow .2s ease; }
+  .lift:hover { transform: rotate(0deg) translateY(-4px); }
+}

@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using MyVirtualNook.Api.Auth;
+using MyVirtualNook.Api.Data;
+using MyVirtualNook.Api.Hubs;
+
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Missing DefaultConnection connection string.");
+builder.Services.AddDbContext<NookDbContext>(options => options.UseNpgsql(connectionString));
+
+builder.Services.AddScoped<IPasswordHasher<NookUser>, PasswordHasher<NookUser>>();
+builder.Services
+    .AddAuthentication(TokenHelper.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, NookSessionAuthenticationHandler>(TokenHelper.SchemeName, _ => { });
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
+builder.Services.AddSignalR();
+
+// The Blazor app runs on a different port (and, when testing on a phone, a different tunnel address),
+// so the browser needs permission to call this server. Dev-friendly setting: tighten it before deploying.
+builder.Services.AddCors(options => options.AddPolicy("nook", policy => policy
+    .SetIsOriginAllowed(_ => true)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<NookDbContext>();
+    // EnsureCreated() skips table creation in Supabase because built-in schemas (auth, storage, etc.) already contain tables.
+    var hasUsersTable = await db.Database
+        .SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Users'")
+        .SingleAsync();
+    if (hasUsersTable == 0)
+    {
+        await db.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+    }
+    else
+    {
+        // Add new columns to existing Supabase tables if they don't exist yet
+        await db.Database.ExecuteSqlRawAsync(@"
+            ALTER TABLE ""Moods"" ADD COLUMN IF NOT EXISTS ""MediaUrl"" text;
+            ALTER TABLE ""Moods"" ADD COLUMN IF NOT EXISTS ""MediaType"" character varying(16);
+            ALTER TABLE ""Capsules"" ADD COLUMN IF NOT EXISTS ""AttachmentName"" character varying(200);
+            ALTER TABLE ""Capsules"" ADD COLUMN IF NOT EXISTS ""AttachmentData"" text;
+        ");
+    }
+}
+
+app.UseCors("nook");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/", () => "My Virtual Nook API is running.");
+app.MapControllers();
+app.MapHub<BoothHub>("/boothhub");
+
+app.Run();

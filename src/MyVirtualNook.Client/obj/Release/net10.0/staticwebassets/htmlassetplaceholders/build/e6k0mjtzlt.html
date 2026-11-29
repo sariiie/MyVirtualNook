@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Virtual Nook</title>
+    <base href="/" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Gochi+Hand&display=swap" rel="stylesheet" />
+    <link href="css/nook.css" rel="stylesheet" />
+
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+      tailwind.config = {
+        theme: { extend: {
+          fontFamily: { display: ['Fredoka', 'sans-serif'], hand: ['"Gochi Hand"', 'cursive'] },
+          colors: { blush:'#FFD1DC', lilac:'#E0BBE4', sky:'#BDE0FE', mint:'#CDEAC0',
+                    butter:'#FFF1B5', cream:'#FFF8F0', plum:'#4A3B5C' },
+          keyframes: {
+            pop:  { '0%':{transform:'scale(.4)',opacity:'0'}, '60%':{transform:'scale(1.15)'}, '100%':{transform:'scale(1)',opacity:'1'} },
+            drop: { from:{transform:'translateY(-60%)',opacity:'0'}, to:{transform:'translateY(0)',opacity:'1'} }
+          },
+          animation: { pop:'pop .5s ease-out', drop:'drop .8s ease-out' }
+        } }
+      }
+    </script>
+
+    <script type="importmap">{
+  "imports": {
+    "./_framework/blazor.webassembly.js": "./_framework/blazor.webassembly.w3qd1tpl0e.js",
+    "./_framework/dotnet.js": "./_framework/dotnet.cl47sgdwpp.js",
+    "./_framework/dotnet.native.js": "./_framework/dotnet.native.b6l13xorvf.js",
+    "./_framework/dotnet.runtime.js": "./_framework/dotnet.runtime.v06hirbjsv.js",
+    "./js/booth.js": "./js/booth.ijbzz45tgk.js",
+    "./js/nook.js": "./js/nook.favx3lkn6s.js",
+    "./js/photobooth.js": "./js/photobooth.736roks0oe.js",
+    "./lib/bootstrap/dist/js/bootstrap.bundle.js": "./lib/bootstrap/dist/js/bootstrap.bundle.3h795nalz1.js",
+    "./lib/bootstrap/dist/js/bootstrap.bundle.min.js": "./lib/bootstrap/dist/js/bootstrap.bundle.min.493y06b0oq.js",
+    "./lib/bootstrap/dist/js/bootstrap.esm.min.js": "./lib/bootstrap/dist/js/bootstrap.esm.min.jj8uyg4cgr.js",
+    "./lib/bootstrap/dist/js/bootstrap.esm.js": "./lib/bootstrap/dist/js/bootstrap.esm.o7vchcsr4h.js",
+    "./lib/bootstrap/dist/js/bootstrap.min.js": "./lib/bootstrap/dist/js/bootstrap.min.63fj8s7r0e.js",
+    "./lib/bootstrap/dist/js/bootstrap.js": "./lib/bootstrap/dist/js/bootstrap.wi1pmtasey.js"
+  },
+  "scopes": {},
+  "integrity": {
+    "./_framework/blazor.webassembly.js": "sha256-lDXsDYFgm62F+YUvxES7IOTCXYpiHpU3uR45YdC6mq4=",
+    "./_framework/blazor.webassembly.w3qd1tpl0e.js": "sha256-lDXsDYFgm62F+YUvxES7IOTCXYpiHpU3uR45YdC6mq4=",
+    "./_framework/dotnet.cl47sgdwpp.js": "sha256-AEEqsJCjXuf01CFFDPJI6mO1spGNcnuWMIlLj2mboco=",
+    "./_framework/dotnet.js": "sha256-AEEqsJCjXuf01CFFDPJI6mO1spGNcnuWMIlLj2mboco=",
+    "./_framework/dotnet.native.b6l13xorvf.js": "sha256-jZddobLBM2C3lQhYQ61xSQJ/WqD3eQCO3RzoHGaOjx0=",
+    "./_framework/dotnet.native.js": "sha256-jZddobLBM2C3lQhYQ61xSQJ/WqD3eQCO3RzoHGaOjx0=",
+    "./_framework/dotnet.runtime.js": "sha256-QbnqrZGHtGq7wudS17/AYEPpH9JkphrsyVllD6JHmds=",
+    "./_framework/dotnet.runtime.v06hirbjsv.js": "sha256-QbnqrZGHtGq7wudS17/AYEPpH9JkphrsyVllD6JHmds=",
+    "./js/booth.ijbzz45tgk.js": "sha256-0reiXOgjmFfSit9JV+4p2xmBggLzAzJw2CoatlU3zeM=",
+    "./js/booth.js": "sha256-0reiXOgjmFfSit9JV+4p2xmBggLzAzJw2CoatlU3zeM=",
+    "./js/nook.favx3lkn6s.js": "sha256-p3PPUHRfU9MhSrbEGuIMj54OawnbADUSrFd6xaSPSSI=",
+    "./js/nook.js": "sha256-p3PPUHRfU9MhSrbEGuIMj54OawnbADUSrFd6xaSPSSI=",
+    "./js/photobooth.736roks0oe.js": "sha256-bQArkmRywX/1MFIqdcf1oJuJ8iDEoF/hS8EmMdFGWK0=",
+    "./js/photobooth.js": "sha256-bQArkmRywX/1MFIqdcf1oJuJ8iDEoF/hS8EmMdFGWK0=",
+    "./lib/bootstrap/dist/js/bootstrap.bundle.3h795nalz1.js": "sha256-6bDrYjn41km/nusELo2CpRRZTNW7FM+yUZd2mTpfgss=",
+    "./lib/bootstrap/dist/js/bootstrap.bundle.js": "sha256-6bDrYjn41km/nusELo2CpRRZTNW7FM+yUZd2mTpfgss=",
+    "./lib/bootstrap/dist/js/bootstrap.bundle.min.493y06b0oq.js": "sha256-CDOy6cOibCWEdsRiZuaHf8dSGGJRYuBGC+mjoJimHGw=",
+    "./lib/bootstrap/dist/js/bootstrap.bundle.min.js": "sha256-CDOy6cOibCWEdsRiZuaHf8dSGGJRYuBGC+mjoJimHGw=",
+    "./lib/bootstrap/dist/js/bootstrap.esm.js": "sha256-/PV0k5BBuJSYhf5lzufJDJAdghlXNF2aHsLFdFDW4NI=",
+    "./lib/bootstrap/dist/js/bootstrap.esm.min.jj8uyg4cgr.js": "sha256-QZdFT1ZNdly4rmgUBtXmXFS9BU1FTa+sPe6h794sFRQ=",
+    "./lib/bootstrap/dist/js/bootstrap.esm.min.js": "sha256-QZdFT1ZNdly4rmgUBtXmXFS9BU1FTa+sPe6h794sFRQ=",
+    "./lib/bootstrap/dist/js/bootstrap.esm.o7vchcsr4h.js": "sha256-/PV0k5BBuJSYhf5lzufJDJAdghlXNF2aHsLFdFDW4NI=",
+    "./lib/bootstrap/dist/js/bootstrap.js": "sha256-CCJKfHBPrEymvzh+xpF2DfrgjlOe3xyW2edOVYfk6hU=",
+    "./lib/bootstrap/dist/js/bootstrap.min.63fj8s7r0e.js": "sha256-3gQJhtmj7YnV1fmtbVcnAV6eI4ws0Tr48bVZCThtCGQ=",
+    "./lib/bootstrap/dist/js/bootstrap.min.js": "sha256-3gQJhtmj7YnV1fmtbVcnAV6eI4ws0Tr48bVZCThtCGQ=",
+    "./lib/bootstrap/dist/js/bootstrap.wi1pmtasey.js": "sha256-CCJKfHBPrEymvzh+xpF2DfrgjlOe3xyW2edOVYfk6hU="
+  }
+}</script>
+</head>
+
+<body>
+    <div id="app">
+        <svg class="loading-progress">
+            <circle r="40%" cx="50%" cy="50%" />
+            <circle r="40%" cx="50%" cy="50%" />
+        </svg>
+        <div class="loading-progress-text"></div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+
+    <script src="_framework/blazor.webassembly.w3qd1tpl0e.js"></script>
+    <script src="js/photobooth.js"></script>
+    <script src="js/nook.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script src="js/booth.js"></script>
+</body>
+
+</html>

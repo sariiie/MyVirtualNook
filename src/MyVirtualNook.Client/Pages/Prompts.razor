@@ -1,0 +1,184 @@
+@page "/prompts"
+@using System.Globalization
+@inject NookService Nook
+
+<PageTitle>Prompts - My Virtual Nook</PageTitle>
+
+<div class="relative flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="@Ui.Heading">Prompts</h1>
+    <p class="mt-3 text-lg text-plum/80">A small writing challenge, fresh every day or every week.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <span class="rounded-full bg-white/80 px-3.5 py-1 text-xs font-medium text-plum/75 shadow-xs ring-1 ring-lilac/40">
+      @(Nook.IsAccountSynced ? "Saved to your account" : "Guest mode · saved on this device")
+    </span>
+  </div>
+  @* Scrapbook doodles in vacant spaces *@
+  <Doodle Kind="sparkle" Fill="#FFE066" Class="floaty absolute -top-4 right-52 h-10 w-10 hidden sm:block opacity-80" Style="--r:14deg" />
+  <Doodle Kind="flower" Fill="#FFB3D1" Class="floaty floaty-slow absolute -top-2 right-12 h-10 w-10 hidden sm:block opacity-80" Style="--r:-12deg" />
+  <Doodle Kind="star" Fill="#FFE066" Class="floaty floaty-late absolute -top-3 right-80 h-8 w-8 hidden lg:block opacity-75" Style="--r:8deg" />
+  <Doodle Kind="heart" Class="floaty absolute -top-1 right-32 h-7 w-7 hidden md:block opacity-80" Style="--r:-10deg" />
+</div>
+
+<div class="mt-6 flex gap-2" role="radiogroup" aria-label="How often">
+  <button type="button" role="radio" aria-checked="@Ui.B(!weekly)" @onclick="() => weekly = false"
+          class="rounded-full bg-blush px-5 py-2 transition hover:brightness-95 @(!weekly ? "ring-2 ring-plum font-semibold" : "")">Daily</button>
+  <button type="button" role="radio" aria-checked="@Ui.B(weekly)" @onclick="() => weekly = true"
+          class="rounded-full bg-lilac px-5 py-2 transition hover:brightness-95 @(weekly ? "ring-2 ring-plum font-semibold" : "")">Weekly</button>
+</div>
+
+<div class="mt-10 grid items-start gap-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+
+  <section class="paper paper-blush tilt-c p-7 pt-9">
+    <span class="tape tape-blush"></span>
+    <p class="text-sm text-plum/70">@(weekly ? "This week's prompt" : "Today's prompt")</p>
+    <h2 class="mt-2 font-hand text-4xl leading-snug">@Prompt</h2>
+
+    <label class="mt-5 block">
+      <span class="text-sm font-medium">Your answer. Write it, or describe what you made.</span>
+      <textarea @bind="response" @bind:event="oninput" rows="8" class="@($"{Ui.Input} nook-scroll mt-1")"></textarea>
+    </label>
+
+    @if (error is not null)
+    {
+      <p class="mt-3 rounded-2xl bg-butter px-4 py-2 text-sm" role="alert">@error</p>
+    }
+
+    <button type="button" @onclick="Save" disabled="@(string.IsNullOrWhiteSpace(response) || busy)" class="@($"{Ui.Primary} mt-5")">
+      @(busy ? "Saving..." : "Save answer")
+    </button>
+  </section>
+
+  <section aria-label="Past answers" class="nook-feed-pane">
+    <div class="mb-3 flex items-center justify-between px-1">
+      <h2 class="font-hand text-3xl leading-none">Your answers</h2>
+      <span class="rounded-full bg-blush/70 px-3 py-0.5 text-xs font-semibold text-plum">@entries.Count</span>
+    </div>
+
+    @if (loading)
+    {
+      <p class="py-8 text-center text-plum/70">Loading answers...</p>
+    }
+    else if (entries.Count == 0)
+    {
+      <p class="py-8 text-center text-plum/70">No answers yet.</p>
+    }
+    else
+    {
+      <ul class="nook-scroll max-h-[540px] space-y-4 pr-2">
+        @foreach (var e in entries.OrderByDescending(x => x.At))
+        {
+          <li class="paper p-5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm text-plum/60">@e.Kind, @e.At.ToString("MMM d, yyyy")</p>
+                <p class="mt-1 font-medium break-words">@e.Prompt</p>
+              </div>
+              <button type="button" @onclick="() => Delete(e.Id)" class="@Ui.Ghost" aria-label="Delete this answer">Delete</button>
+            </div>
+            <p class="mt-3 whitespace-pre-wrap break-words">@e.Response</p>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>
+
+@code {
+    int nextYear = DateTime.Today.Year + 1;
+    int daysLeft => (new DateTime(DateTime.Today.Year + 1, 1, 1) - DateTime.Today).Days;
+
+    static readonly string[] Daily =
+    {
+        "What is one small thing that made today better?",
+        "Describe your favorite corner of the world in five sentences.",
+        "Write a note to yourself from five years ago.",
+        "Draw or describe something you saw today that nobody else noticed.",
+        "What would you do with a free afternoon and no phone?",
+        "List three things you're looking forward to.",
+        "Write about a smell that brings back a memory.",
+        "What is something you're proud of that you haven't told anyone?",
+        "Describe your perfect rainy day.",
+        "Who made you laugh recently, and what did they say?",
+    };
+
+    static readonly string[] Weekly =
+    {
+        "Write down one thing you want to be true by next December.",
+        "Make something this week (a drawing, a poem, a playlist) and describe it.",
+        "Write a letter you'll never send.",
+        "Tell the story of your week as if it were a movie trailer.",
+        "Describe your dream nook. What's in it?",
+        "Pick an object near you and write its life story.",
+    };
+
+    List<PromptEntryDto> entries = new();
+    bool weekly;
+    string response = "";
+    bool loading = true;
+    bool busy;
+    string? error;
+
+    string Prompt
+    {
+        get
+        {
+            var today = DateTime.Today;
+            return weekly
+                ? Weekly[(ISOWeek.GetYear(today) * 53 + ISOWeek.GetWeekOfYear(today)) % Weekly.Length]
+                : Daily[today.DayOfYear % Daily.Length];
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            entries = await Nook.GetPromptsAsync();
+        }
+        catch
+        {
+            error = "Could not load past answers.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(response) || busy) return;
+        error = null;
+        busy = true;
+        try
+        {
+            var created = await Nook.AddPromptAsync(weekly ? "Weekly" : "Daily", Prompt, response.Trim());
+            entries.Insert(0, created);
+            response = "";
+        }
+        catch
+        {
+            error = "Could not save your answer.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    async Task Delete(Guid id)
+    {
+        error = null;
+        try
+        {
+            await Nook.DeletePromptAsync(id);
+            entries.RemoveAll(e => e.Id == id);
+        }
+        catch
+        {
+            error = "Could not delete answer.";
+        }
+    }
+}

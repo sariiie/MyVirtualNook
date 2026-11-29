@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Virtual Nook</title>
+    <base href="/" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Gochi+Hand&display=swap" rel="stylesheet" />
+    <link href="css/nook.css" rel="stylesheet" />
+
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+      tailwind.config = {
+        theme: { extend: {
+          fontFamily: { display: ['Fredoka', 'sans-serif'], hand: ['"Gochi Hand"', 'cursive'] },
+          colors: { blush:'#FFD1DC', lilac:'#E0BBE4', sky:'#BDE0FE', mint:'#CDEAC0',
+                    butter:'#FFF1B5', cream:'#FFF8F0', plum:'#4A3B5C' },
+          keyframes: {
+            pop:  { '0%':{transform:'scale(.4)',opacity:'0'}, '60%':{transform:'scale(1.15)'}, '100%':{transform:'scale(1)',opacity:'1'} },
+            drop: { from:{transform:'translateY(-60%)',opacity:'0'}, to:{transform:'translateY(0)',opacity:'1'} }
+          },
+          animation: { pop:'pop .5s ease-out', drop:'drop .8s ease-out' }
+        } }
+      }
+    </script>
+
+    <script type="importmap">{
+  "imports": {
+    "./_framework/blazor.webassembly.js": "./_framework/blazor.webassembly.w3qd1tpl0e.js",
+    "./_framework/dotnet.native.js": "./_framework/dotnet.native.b6l13xorvf.js",
+    "./_framework/dotnet.runtime.js": "./_framework/dotnet.runtime.v06hirbjsv.js",
+    "./_framework/dotnet.js": "./_framework/dotnet.swrr38f9ph.js"
+  },
+  "scopes": {},
+  "integrity": {
+    "./_framework/blazor.webassembly.js": "sha256-lDXsDYFgm62F+YUvxES7IOTCXYpiHpU3uR45YdC6mq4=",
+    "./_framework/blazor.webassembly.w3qd1tpl0e.js": "sha256-lDXsDYFgm62F+YUvxES7IOTCXYpiHpU3uR45YdC6mq4=",
+    "./_framework/dotnet.js": "sha256-9Aa7jo0PDgLFrB94f7Erq7SIojBRCL6NDN/vn2844yA=",
+    "./_framework/dotnet.native.b6l13xorvf.js": "sha256-jZddobLBM2C3lQhYQ61xSQJ/WqD3eQCO3RzoHGaOjx0=",
+    "./_framework/dotnet.native.js": "sha256-jZddobLBM2C3lQhYQ61xSQJ/WqD3eQCO3RzoHGaOjx0=",
+    "./_framework/dotnet.runtime.js": "sha256-QbnqrZGHtGq7wudS17/AYEPpH9JkphrsyVllD6JHmds=",
+    "./_framework/dotnet.runtime.v06hirbjsv.js": "sha256-QbnqrZGHtGq7wudS17/AYEPpH9JkphrsyVllD6JHmds=",
+    "./_framework/dotnet.swrr38f9ph.js": "sha256-9Aa7jo0PDgLFrB94f7Erq7SIojBRCL6NDN/vn2844yA="
+  }
+}</script>
+</head>
+
+<body>
+    <div id="app">
+        <svg class="loading-progress">
+            <circle r="40%" cx="50%" cy="50%" />
+            <circle r="40%" cx="50%" cy="50%" />
+        </svg>
+        <div class="loading-progress-text"></div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+
+    <script src="_framework/blazor.webassembly.w3qd1tpl0e.js"></script>
+    <script src="js/photobooth.js"></script>
+    <script src="js/nook.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script src="js/booth.js"></script>
+</body>
+
+</html>

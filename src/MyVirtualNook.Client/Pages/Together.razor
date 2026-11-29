@@ -1,0 +1,825 @@
+@page "/together"
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Booth for two - My Virtual Nook</PageTitle>
+
+<div class="relative">
+  <h1 class="@Ui.Heading">Booth for two</h1>
+  <p class="mt-3 max-w-2xl text-lg text-plum/80">Video call a friend, pick backgrounds, cute &amp; funny filters, and pose together in the same frame.</p>
+
+  @* Floating stickers in vacant header space *@
+  <Doodle Kind="heart" Class="floaty absolute -top-4 right-72 h-10 w-10 hidden lg:block opacity-80" Style="--r:-14deg" />
+  <Doodle Kind="sparkle" Fill="#FFE066" Class="floaty floaty-slow absolute -top-2 right-48 h-9 w-9 hidden md:block opacity-80" Style="--r:12deg" />
+  <Doodle Kind="flower" Fill="#FFB3D1" Class="floaty floaty-late absolute -top-3 right-24 h-9 w-9 hidden xl:block opacity-75" Style="--r:8deg" />
+  <Doodle Kind="star" Fill="#8EDDF0" Class="floaty absolute -top-1 right-8 h-8 w-8 hidden sm:block opacity-85" Style="--r:-10deg" />
+</div>
+
+@if (error is not null)
+{
+  <p class="mt-4 max-w-xl rounded-2xl bg-blush px-4 py-3" role="alert">@error</p>
+}
+
+@if (stage == Stage.Lobby)
+{
+  <div class="mt-10 grid max-w-4xl gap-8 sm:grid-cols-2">
+    <section class="paper paper-blush tilt-a p-7 pt-9">
+      <span class="tape tape-blush"></span>
+      <h2 class="font-hand text-4xl leading-none">Start a booth</h2>
+      <p class="mt-3 text-lg">You'll get a code and a link to send to your friend.</p>
+      <button type="button" @onclick="StartNew" class="@($"{Ui.Primary} mt-6")">Start a booth</button>
+    </section>
+
+    <section class="paper paper-sky tilt-b p-7 pt-9">
+      <span class="tape tape-sky"></span>
+      <h2 class="font-hand text-4xl leading-none">Join a friend</h2>
+      <label class="mt-3 block">
+        <span class="text-sm font-medium">Booth code</span>
+        <input @bind="joinCode" @bind:event="oninput" maxlength="8" autocapitalize="characters" autocomplete="off"
+               class="@($"{Ui.Input} mt-1 uppercase tracking-widest")" />
+      </label>
+      <button type="button" @onclick="JoinExisting" disabled="@(joinCode.Trim().Length < 4)" class="@($"{Ui.Primary} mt-5")">Join</button>
+    </section>
+  </div>
+}
+else
+{
+  <div class="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
+
+    @* ---------- Left: the photo and its controls ---------- *@
+    <section>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-full bg-butter px-4 py-1 text-lg font-semibold tracking-widest" aria-label="Booth code">@room</span>
+        <button type="button" @onclick="Invite" class="@Ui.Secondary">@(copied ? "Link copied" : "Invite a friend")</button>
+        <span class="rounded-full px-3 py-1 text-sm @(peerPresent ? "bg-mint" : "bg-white")" role="status">@StatusText</span>
+        <button type="button" @onclick="ToggleMic" aria-pressed="@Ui.B(!micOn)" class="@Ui.Secondary">@(micOn ? "Mute mic" : "Unmute mic")</button>
+        <button type="button" @onclick="ToggleMirror" aria-pressed="@Ui.B(mirrorOn)" class="@Ui.Secondary">@(mirrorOn ? "Mirror me: on" : "Mirror me: off")</button>
+        <button type="button" @onclick="LeaveBooth" class="@Ui.Ghost">Leave</button>
+      </div>
+
+      @if (!string.IsNullOrEmpty(inviteUrl))
+      {
+        <p class="mt-2 select-all break-all text-xs text-plum/70">@inviteUrl</p>
+      }
+
+      @if (connection == "failed")
+      {
+        <p class="mt-3 rounded-2xl bg-butter px-4 py-3 text-sm" role="alert">
+          The two of you couldn't connect directly. This often happens when one person is on mobile data.
+          Try the same Wi-Fi for now. A relay (TURN) server fixes it for good.
+        </p>
+      }
+
+      @if (soundBlocked)
+      {
+        <button type="button" @onclick="EnableSound" class="@($"{Ui.Secondary} mt-3")">Tap to hear your friend</button>
+      }
+
+      <div class="relative mt-4 aspect-[4/3] select-none overflow-hidden rounded-[2.5rem] border-[10px] border-lilac bg-white shadow-xl shadow-lilac/60">
+        <canvas @ref="canvasEl" class="h-full w-full"></canvas>
+
+        @* The two camera feeds are hidden. They are drawn onto the canvas after the backgrounds are removed. *@
+        <video @ref="localVideoEl" playsinline autoplay muted class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"></video>
+        <video @ref="remoteVideoEl" playsinline autoplay class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"></video>
+
+        @if (stage == Stage.Joining)
+        {
+          <div class="absolute inset-0 grid place-items-center bg-blush/70 p-6 text-center">
+            <p class="text-lg font-medium">Getting your booth ready. The first time takes a few seconds.</p>
+          </div>
+        
+        }
+
+        @if (count is not null)
+        {
+          <div class="pointer-events-none absolute inset-0 grid place-items-center">
+            <span @key="count" class="text-[9rem] font-semibold text-white drop-shadow-[0_6px_0_#FFB3C6] motion-safe:animate-pop">@count</span>
+          </div>
+        
+        }
+
+        <div class="pointer-events-none absolute inset-0 bg-white transition-opacity duration-200 @(flash ? "opacity-90" : "opacity-0")"></div>
+
+        @if (counting)
+        {
+          <div class="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+            @for (var i = 0; i < ShotsPerStrip; i++)
+            {
+              <span class="h-3 w-3 rounded-full border-2 border-white @(i < taken ? "bg-blush" : "bg-white/30")"></span>
+            }
+          </div>
+        
+        }
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center gap-3">
+        <button type="button" @onclick="RequestStart" disabled="@(counting || stage == Stage.Joining)" class="@Ui.Primary">
+          @(counting ? "Hold still..." : hasStrip ? "Take another strip" : "Start")
+        </button>
+
+        <div class="flex items-center gap-2" role="radiogroup" aria-label="Strip color">
+          @foreach (var f in Frames)
+          {
+            <button type="button" role="radio" aria-checked="@Ui.B(f.Hex == frameHex)" aria-label="@f.Name"
+                    @onclick="() => SetFrameColor(f.Hex)" style="background-color:@f.Hex"
+                    class="h-9 w-9 rounded-full border-4 transition @(f.Hex == frameHex ? "border-plum scale-110" : "border-white")"></button>
+          }
+        </div>
+        
+      </div>
+      
+
+      @* Live Styling Tabs: Placed directly beneath the camera stage *@
+      <div class="paper paper-lilac p-5 pt-8 mt-6">
+        <span class="tape tape-lilac"></span>
+        <div class="flex items-center justify-between border-b border-plum/10 pb-2">
+          <h2 class="font-hand text-3xl leading-none">Booth Styling</h2>
+          <div class="flex gap-1 rounded-full bg-white/70 p-1 text-xs font-semibold">
+            <button type="button" @onclick='() => controlTab = "bg"'
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition @(controlTab == "bg" ? "bg-plum text-white" : "text-plum/80 hover:bg-white")">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span>BG</span>
+            </button>
+            <button type="button" @onclick='() => controlTab = "filters"'
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition @(controlTab == "filters" ? "bg-plum text-white" : "text-plum/80 hover:bg-white")">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/></svg>
+              <span>Filters</span>
+            </button>
+            <button type="button" @onclick='() => controlTab = "stickers"'
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition @(controlTab == "stickers" ? "bg-plum text-white" : "text-plum/80 hover:bg-white")">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M14 3v4a2 2 0 0 0 2 2h4"/><path d="M8 13h.01"/><path d="M16 13h.01"/><path d="M10 16c.5.5 1.2.8 2 .8s1.5-.3 2-.8"/></svg>
+              <span>Stickers</span>
+            </button>
+          </div>
+        
+        </div>
+        
+
+        @if (controlTab == "bg")
+        {
+          <div class="mt-3">
+            <p class="text-xs text-plum/70 mb-2">You both see the same background in real-time:</p>
+            <div class="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto p-1 nook-scroll" role="radiogroup" aria-label="Background">
+              @foreach (var b in backdrops)
+              {
+                <button type="button" role="radio" aria-checked="@Ui.B(b.Id == bgId)" aria-label="@b.Name" title="@b.Name"
+                        @onclick="() => PickBackground(b.Id)"
+                        class="overflow-hidden rounded-xl border-2 transition @(b.Id == bgId ? "border-plum ring-2 ring-plum" : "border-white hover:border-plum/40")">
+                  <img src="@b.Src" alt="" class="block aspect-[4/3] w-full object-cover" />
+                </button>
+              }
+            </div>
+        
+          </div>
+        
+        }
+        else if (controlTab == "filters")
+        {
+          <div class="mt-3 space-y-4">
+            <div>
+              <p class="text-xs font-semibold tracking-wide text-plum/70 uppercase mb-2">Tone &amp; Color Grading</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var f in Filters.Where(x => x.Category == "cute"))
+                {
+                  <button type="button" @onclick="() => PickFilter(f.Id)"
+                          class="inline-flex items-center gap-2 rounded-2xl px-3 py-1 text-xs font-semibold transition border shadow-xs @(filterId == f.Id ? "bg-plum text-white ring-2 ring-plum shadow-md scale-105" : $"{f.ColorClass}")">
+                    <span>@((MarkupString)f.Svg)</span>
+                    <span>@f.Name</span>
+                  </button>
+                }
+              </div>
+        
+            </div>
+        
+            <div>
+              <p class="text-xs font-semibold tracking-wide text-plum/70 uppercase mb-2">Creative Warps</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var f in Filters.Where(x => x.Category == "funny"))
+                {
+                  <button type="button" @onclick="() => PickFilter(f.Id)"
+                          class="inline-flex items-center gap-2 rounded-2xl px-3 py-1 text-xs font-semibold transition border shadow-xs @(filterId == f.Id ? "bg-plum text-white ring-2 ring-plum shadow-md scale-105" : $"{f.ColorClass}")">
+                    <span>@((MarkupString)f.Svg)</span>
+                    <span>@f.Name</span>
+                  </button>
+                }
+              </div>
+        
+            </div>
+        
+          </div>
+        
+        }
+        else if (controlTab == "stickers")
+        {
+          <div class="mt-3">
+            <p class="text-xs text-plum/70 mb-2">Tap to add, then drag around the photo together:</p>
+            <div class="grid grid-cols-5 gap-2">
+              @foreach (var s in stickerPics)
+              {
+                <button type="button" @onclick="() => AddSticker(s.Id)" aria-label="@($"Add {s.Name} sticker")" title="@s.Name"
+                        class="rounded-xl bg-white/70 p-1 transition hover:scale-110 hover:bg-white">
+                  <img src="@s.Src" alt="" class="block aspect-square w-full" />
+                </button>
+              }
+            </div>
+        
+            <div class="mt-3 flex flex-wrap gap-1.5 text-xs">
+              <button type="button" @onclick='() => StickerAction("bigger")' class="@Ui.Secondary py-1 text-xs">Bigger</button>
+              <button type="button" @onclick='() => StickerAction("smaller")' class="@Ui.Secondary py-1 text-xs">Smaller</button>
+              <button type="button" @onclick='() => StickerAction("rotate")' class="@Ui.Secondary py-1 text-xs">Rotate</button>
+              <button type="button" @onclick='() => StickerAction("delete")' class="@Ui.Secondary py-1 text-xs">Remove</button>
+              <button type="button" @onclick='() => StickerAction("clear")' class="@Ui.Ghost text-xs">Clear all</button>
+            </div>
+        
+          </div>
+        
+        }
+      </div>
+    </section>
+
+    @* ---------- Right: Interactive strip slot & post-capture editor ---------- *@
+    <aside class="space-y-6">
+        <div class="relative min-h-[460px] rounded-3xl bg-lilac px-4 pb-6 pt-4 shadow-sm overflow-hidden">
+          <div class="h-3 rounded-full bg-plum/80"></div>
+          <div class="mt-4 flex justify-center">
+            @if (hasStrip)
+            {
+              <div class="relative w-full max-w-[340px]">
+                <canvas @ref="stripCanvasEl" class="w-full rounded-2xl shadow-xl motion-safe:animate-drop"></canvas>
+                <p class="mt-2 text-center text-[11px] text-plum/75">
+                  Tip: Drag stickers directly onto the borders to customize your strip.
+                </p>
+              </div>
+        
+            }
+            else
+            {
+              <div class="relative w-full py-24 text-center text-plum/70">
+                @* Floating stickers inside the empty strip container *@
+                <Doodle Kind="heart" Fill="#FF8FAB" Class="floaty absolute left-4 top-4 h-10 w-10 opacity-75" Style="--r:-14deg" />
+                <Doodle Kind="sparkle" Fill="#FFE066" Class="floaty floaty-slow absolute right-4 top-6 h-10 w-10 opacity-80" Style="--r:14deg" />
+                <Doodle Kind="flower" Fill="#FFB3D1" Class="floaty floaty-late absolute left-6 bottom-6 h-11 w-11 opacity-80" Style="--r:10deg" />
+                <Doodle Kind="star" Fill="#8EDDF0" Class="floaty absolute right-6 bottom-4 h-9 w-9 opacity-85" Style="--r:-12deg" />
+
+                <div class="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/70 text-plum shadow-inner">
+                  <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
+                </div>
+        
+                <p class="mt-3 font-hand text-2xl text-plum">Your duo strip</p>
+                <p class="mt-1 text-xs text-plum/60">Both of you will get your own copies here!</p>
+              </div>
+        
+            }
+          </div>
+        
+
+          @if (hasStrip)
+          {
+            <div class="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" @onclick='() => Save("image/png", "png")' class="@Ui.Secondary">Save PNG</button>
+              <button type="button" @onclick='() => Save("image/jpeg", "jpg")' class="@Ui.Secondary">Save JPG</button>
+              <button type="button" @onclick="Share" class="@($"{Ui.Secondary} col-span-2")">Share or save to Photos</button>
+            </div>
+        
+          }
+        </div>
+        
+
+        @if (!hasStrip)
+        {
+          <div class="paper paper-mint tilt-b p-5 pt-7 relative rounded-2xl shadow-xs">
+            <span class="tape tape-blush"></span>
+            <div class="flex items-center gap-2">
+              <Doodle Kind="heart" Class="h-5 w-5" />
+              <h3 class="font-hand text-2xl text-plum">Friend Booth Scrapbook</h3>
+            </div>
+        
+            <ul class="mt-2 space-y-1.5 text-xs text-plum/80 list-disc list-inside">
+              <li>Send your invite code or link to your friend!</li>
+              <li>Pose together in the same virtual camera frame.</li>
+              <li>Dress up your shared strip with live stickers!</li>
+            </ul>
+            <Doodle Kind="flower" Fill="#FFB3D1" Class="floaty floaty-slow absolute -bottom-2 -right-2 h-9 w-9 pointer-events-none" Style="--r:12deg" />
+            <Doodle Kind="sparkle" Fill="#FFE066" Class="floaty absolute -top-2 -left-2 h-8 w-8 pointer-events-none" Style="--r:-10deg" />
+          </div>
+        
+        }
+
+        @if (hasStrip)
+        {
+          <div class="paper paper-blush p-5 pt-8 mt-5 space-y-4">
+            <span class="tape tape-blush"></span>
+            <div class="flex items-center justify-between border-b border-plum/10 pb-2">
+              <h2 class="font-hand text-3xl leading-none">Strip Border &amp; Look</h2>
+              <span class="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-plum">Customize</span>
+            </div>
+        
+
+            @* Frame Colors *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Border Color</p>
+              <div class="flex items-center gap-2" role="radiogroup" aria-label="Strip color">
+                @foreach (var f in Frames)
+                {
+                  <button type="button" role="radio" aria-checked="@Ui.B(f.Hex == frameHex)" aria-label="@f.Name"
+                          @onclick="() => SetFrameColor(f.Hex)" style="background-color:@f.Hex"
+                          class="h-8 w-8 rounded-full border-4 transition @(f.Hex == frameHex ? "border-plum scale-110" : "border-white hover:scale-105")"></button>
+                }
+              </div>
+        
+            </div>
+        
+
+            @* Border Pattern *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Border Pattern</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var p in Patterns)
+                {
+                  <button type="button" @onclick="() => SetBorderPattern(p.Id)"
+                          class="rounded-xl px-2.5 py-1 text-xs font-medium transition @(borderPattern == p.Id ? "bg-plum text-white" : "bg-white/80 text-plum hover:bg-white")">
+                    @p.Name
+                  </button>
+                }
+              </div>
+        
+            </div>
+        
+
+            @* Border Preset Stickers *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Preset Border Stickers</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var bp in BorderPresets)
+                {
+                  <button type="button" @onclick="() => SetBorderPreset(bp.Id)"
+                          class="rounded-xl px-2.5 py-1 text-xs font-medium transition @(borderPreset == bp.Id ? "bg-plum text-white shadow-xs" : "bg-white/80 text-plum hover:bg-white border border-plum/10")">
+                    @bp.Name
+                  </button>
+                }
+              </div>
+        
+            </div>
+        
+
+            @* Add Custom Border Stickers *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Add Custom Border Sticker</p>
+              <p class="text-[11px] text-plum/70 mb-2">Tap one to drop it onto your strip border, then drag anywhere!</p>
+              <div class="grid grid-cols-7 gap-1.5">
+                @foreach (var s in stickerPics)
+                {
+                  <button type="button" @onclick="() => AddBorderSticker(s.Id)" title="@($"Add {s.Name} to border")"
+                          class="rounded-lg bg-white/80 p-1 transition hover:scale-110 hover:bg-white shadow-2xs">
+                    <img src="@s.Src" alt="@s.Name" class="block aspect-square w-full" />
+                  </button>
+                }
+              </div>
+        
+              <div class="mt-2.5 flex flex-wrap gap-1.5 text-xs">
+                <button type="button" @onclick='() => BorderStickerAction("bigger")' class="@Ui.Secondary py-1 text-xs">Bigger</button>
+                <button type="button" @onclick='() => BorderStickerAction("smaller")' class="@Ui.Secondary py-1 text-xs">Smaller</button>
+                <button type="button" @onclick='() => BorderStickerAction("rotate")' class="@Ui.Secondary py-1 text-xs">Rotate</button>
+                <button type="button" @onclick='() => BorderStickerAction("delete")' class="@Ui.Secondary py-1 text-xs">Remove</button>
+                <button type="button" @onclick='() => BorderStickerAction("clear")' class="@Ui.Ghost text-xs">Clear</button>
+              </div>
+        
+            </div>
+        
+
+            @* Change Background on the finished strip *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Swap Photo Background on Strip</p>
+              <div class="flex gap-2 overflow-x-auto pb-1 nook-scroll-x">
+                @foreach (var b in backdrops)
+                {
+                  <button type="button" @onclick="() => SetPostShootBackground(b.Id)" title="@b.Name"
+                          class="shrink-0 w-16 overflow-hidden rounded-lg border-2 transition @(postShootBg == b.Id ? "border-plum ring-2 ring-plum" : "border-white")">
+                    <img src="@b.Src" alt="@b.Name" class="block aspect-[4/3] w-full object-cover" />
+                  </button>
+                }
+              </div>
+        
+            </div>
+        
+
+            @* Change Filter on the finished strip *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Swap Filter on Strip</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var f in Filters)
+                {
+                  <button type="button" @onclick="() => SetPostShootFilter(f.Id)"
+                          class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition border shadow-xs @(postShootFilter == f.Id ? "bg-plum text-white shadow-xs scale-105" : $"{f.ColorClass}")">
+                    <span>@((MarkupString)f.Svg)</span>
+                    <span>@f.Name</span>
+                  </button>
+                }
+              </div>
+        
+            </div>
+        
+          </div>
+        
+        }
+      </section>
+    </aside>
+  </div>
+}
+
+@code {
+    const int ShotsPerStrip = 4;
+    const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    enum Stage { Lobby, Joining, InBooth }
+    record Frame(string Name, string Hex);
+    record Pic(string Id, string Name, string Src);
+    record FilterItem(string Id, string Name, string Category, string Svg, string ColorClass);
+    record BorderPattern(string Id, string Name);
+    record BorderPreset(string Id, string Name);
+    record JoinResult(bool Ok, int Slot, int Peers, string? Error);
+
+    static readonly Frame[] Frames =
+    {
+        new("Blush", "#FFD1DC"),
+        new("Lavender", "#E0BBE4"),
+        new("Sky", "#BDE0FE"),
+        new("Mint", "#CDEAC0"),
+        new("Butter", "#FFF1B5"),
+        new("Rose", "#FF8FAB"),
+        new("Plum", "#4A3B5C"),
+        new("White", "#FFFFFF"),
+    };
+
+    static readonly List<FilterItem> Filters = new()
+    {
+        // Tone & Color Grading with cute mini vector icons & pastel themes
+        new("normal",  "Natural",      "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><path d=\"m8 1 2 4.5 4.5 2-4.5 2L8 14l-2-4.5L1.5 7.5l4.5-2L8 1Z\" fill=\"#FFF1B5\" stroke=\"#C48F00\" stroke-width=\"1.2\"/></svg>",
+            "bg-butter/50 border-butter text-plum hover:bg-butter"),
+
+        new("peach",   "Peachy Glow",  "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><circle cx=\"8\" cy=\"9\" r=\"6\" fill=\"#FFC6A5\" stroke=\"#C85A32\" stroke-width=\"1.2\"/><path d=\"M8 3c0 2-2 3-2 3\" stroke=\"#4A8505\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>",
+            "bg-peach/50 border-peach text-plum hover:bg-peach"),
+
+        new("cotton",  "Cotton Dream", "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><path d=\"M4 11h8a3 3 0 0 0 1-5.8A4 4 0 0 0 5 6a3 3 0 0 0-1 5Z\" fill=\"#BDE0FE\" stroke=\"#1F6BB5\" stroke-width=\"1.2\"/></svg>",
+            "bg-sky/50 border-sky text-plum hover:bg-sky"),
+
+        new("kawaii",  "Soft Blush",   "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><path d=\"M8 2a3 3 0 0 1 3 3 3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1 3-3Z\" fill=\"#FFB5C5\" stroke=\"#B83255\" stroke-width=\"1.2\"/><circle cx=\"8\" cy=\"5\" r=\"1\" fill=\"#FFF\"/></svg>",
+            "bg-blush/50 border-blush text-plum hover:bg-blush"),
+
+        new("vintage", "Vintage Film", "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#FFE6A7\" stroke=\"#8F6010\" stroke-width=\"1.2\"/><circle cx=\"8\" cy=\"8\" r=\"2.5\" stroke=\"#8F6010\" stroke-width=\"1.2\"/></svg>",
+            "bg-butter/50 border-butter text-plum hover:bg-butter"),
+
+        new("golden",  "Golden Hour",  "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><circle cx=\"8\" cy=\"8\" r=\"4.5\" fill=\"#FFD166\" stroke=\"#C47A00\" stroke-width=\"1.2\"/><path d=\"M8 1v2M8 13v2M1 8h2M13 8h2\" stroke=\"#C47A00\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>",
+            "bg-peach/50 border-peach text-plum hover:bg-peach"),
+
+        new("bw",      "B&W Classic",  "cute", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"#F0EDF5\" stroke=\"#4A3B5C\" stroke-width=\"1.2\"/><path d=\"M8 2a6 6 0 0 1 0 12V2Z\" fill=\"#4A3B5C\"/></svg>",
+            "bg-white border-plum/20 text-plum hover:bg-plum/10"),
+
+        // Creative Warps
+        new("bulge",   "Big Head",     "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><circle cx=\"8\" cy=\"8\" r=\"6.5\" fill=\"#CDEAC0\" stroke=\"#2D7A38\" stroke-width=\"1.2\"/><ellipse cx=\"8\" cy=\"8\" rx=\"3\" ry=\"4\" stroke=\"#2D7A38\" stroke-width=\"1.2\"/></svg>",
+            "bg-mint/50 border-mint text-plum hover:bg-mint"),
+
+        new("pinch",   "Tiny Face",    "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><circle cx=\"8\" cy=\"8\" r=\"6.5\" fill=\"#E0BBE4\" stroke=\"#64327A\" stroke-width=\"1.2\"/><circle cx=\"8\" cy=\"8\" r=\"2\" fill=\"#64327A\"/></svg>",
+            "bg-lilac/50 border-lilac text-plum hover:bg-lilac"),
+
+        new("wobble",  "Jelly Wave",   "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><path d=\"M2 8c2-3 4-3 6 0s4 3 6 0\" stroke=\"#D84A75\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>",
+            "bg-rose/40 border-rose text-plum hover:bg-rose/60"),
+
+        new("mirror",  "Twin Clone",   "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><circle cx=\"5\" cy=\"8\" r=\"3.5\" fill=\"#BDE0FE\" stroke=\"#1F6BB5\" stroke-width=\"1\"/><circle cx=\"11\" cy=\"8\" r=\"3.5\" fill=\"#FFD1DC\" stroke=\"#B83255\" stroke-width=\"1\"/></svg>",
+            "bg-sky/50 border-sky text-plum hover:bg-sky"),
+
+        new("pixel",   "8-Bit Retro",  "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><rect x=\"2\" y=\"2\" width=\"4\" height=\"4\" fill=\"#FF8FAB\"/><rect x=\"6\" y=\"6\" width=\"4\" height=\"4\" fill=\"#FFC6D9\"/><rect x=\"10\" y=\"2\" width=\"4\" height=\"4\" fill=\"#FF8FAB\"/><rect x=\"2\" y=\"10\" width=\"4\" height=\"4\" fill=\"#FF8FAB\"/><rect x=\"10\" y=\"10\" width=\"4\" height=\"4\" fill=\"#FF8FAB\"/></svg>",
+            "bg-blush/50 border-blush text-plum hover:bg-blush"),
+
+        new("disco",   "Prism Disco",  "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><polygon points=\"8 1 15 8 8 15 1 8\" fill=\"#FFE8A3\" stroke=\"#7A358A\" stroke-width=\"1.2\"/><circle cx=\"8\" cy=\"8\" r=\"2\" fill=\"#7A358A\"/></svg>",
+            "bg-lilac/50 border-lilac text-plum hover:bg-lilac"),
+
+        new("upside",  "Inverted",     "funny", 
+            "<svg viewBox=\"0 0 16 16\" class=\"h-3.5 w-3.5\" fill=\"none\"><path d=\"M8 13V3M4 7l4-4 4 4\" stroke=\"#E07A5F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+            "bg-peach/50 border-peach text-plum hover:bg-peach"),
+    };
+
+    static readonly List<BorderPattern> Patterns = new()
+    {
+        new("solid",    "Solid"),
+        new("film",     "35mm Film Reel"),
+        new("dots",     "Polka dots"),
+        new("stripes",  "Candy stripes"),
+        new("gingham",  "Gingham"),
+        new("sparkles", "Sparkle dust"),
+    };
+
+    static readonly List<BorderPreset> BorderPresets = new()
+    {
+        new("none",     "Clean"),
+        new("sparkles", "Sparkles"),
+        new("hearts",   "Hearts & Bows"),
+        new("kawaii",   "Kitty Party"),
+        new("starry",   "Moon & Stars"),
+        new("berry",    "Berry Sweet"),
+    };
+
+    [SupplyParameterFromQuery(Name = "room")] public string? RoomFromLink { get; set; }
+
+    ElementReference canvasEl, localVideoEl, remoteVideoEl, stripCanvasEl;
+    DotNetObjectReference<Together>? self;
+
+    List<Pic> backdrops = new();
+    List<Pic> stickerPics = new();
+
+    Stage stage = Stage.Lobby;
+    string controlTab = "bg";
+    string frameHex = "#FFD1DC";
+    string borderPattern = "solid";
+    string borderPreset = "none";
+    string room = "", joinCode = "", bgId = "cotton", filterId = "normal", connection = "", inviteUrl = "";
+    string postShootBg = "cotton", postShootFilter = "normal";
+    string? error;
+    bool pendingJoin, peerPresent, micOn = true, mirrorOn, soundBlocked, copied, counting, flash;
+    bool hasStrip;
+    int? count;
+    int taken;
+
+    string StatusText => !peerPresent ? "Waiting for your friend..." : connection switch
+    {
+        "connected" => "Connected",
+        "failed" => "Couldn't connect",
+        "disconnected" => "Connection dropped",
+        _ => "Connecting...",
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (joinCode.Length == 0 && !string.IsNullOrWhiteSpace(RoomFromLink))
+            joinCode = RoomFromLink.Trim().ToUpperInvariant();
+    }
+
+    void StartNew() => Begin(new string(Enumerable.Range(0, 5).Select(_ => Alphabet[Random.Shared.Next(Alphabet.Length)]).ToArray()));
+
+    void JoinExisting() => Begin(joinCode);
+
+    void Begin(string code)
+    {
+        room = code.Trim().ToUpperInvariant();
+        error = null;
+        stage = Stage.Joining;
+        pendingJoin = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!pendingJoin) return;
+        pendingJoin = false;
+
+        try
+        {
+            self ??= DotNetObjectReference.Create(this);
+            var res = await JS.InvokeAsync<JoinResult>("nookBooth.join", room, self, canvasEl, localVideoEl, remoteVideoEl);
+            if (res.Ok)
+            {
+                peerPresent = res.Peers > 1;
+                inviteUrl = await JS.InvokeAsync<string>("nookBooth.inviteLink", room);
+                mirrorOn = await JS.InvokeAsync<bool>("nookBooth.getMirror");
+                backdrops = await JS.InvokeAsync<List<Pic>>("nookBooth.backgroundList");
+                stickerPics = await JS.InvokeAsync<List<Pic>>("nookBooth.stickerList");
+                stage = Stage.InBooth;
+            }
+            else
+            {
+                error = res.Error ?? "Couldn't join that booth.";
+                stage = Stage.Lobby;
+            }
+        }
+        catch (JSException ex)
+        {
+            error = Explain(ex.Message);
+            stage = Stage.Lobby;
+            try { await JS.InvokeVoidAsync("nookBooth.leave"); } catch {}
+        }
+        StateHasChanged();
+    }
+
+    static string Explain(string message)
+    {
+        if (message.Contains("NotAllowed") || message.Contains("Permission"))
+            return "The camera or microphone is blocked. Allow access in your browser, then try again.";
+        if (message.Contains("NotFound"))
+            return "No camera was found on this device.";
+        if (message.Contains("Failed to fetch") || message.Contains("negotiat") || message.Contains("WebSocket") || message.Contains("Failed to start"))
+            return "Can't reach the booth server. Check that the API is running.";
+        return "Something went wrong while opening the booth: " + message;
+    }
+
+    async Task Invite()
+    {
+        var result = await JS.InvokeAsync<string>("nookBooth.invite", inviteUrl);
+        copied = result == "copied";
+    }
+
+    async Task ToggleMic() => micOn = await JS.InvokeAsync<bool>("nookBooth.toggleMic");
+
+    async Task ToggleMirror() => mirrorOn = await JS.InvokeAsync<bool>("nookBooth.toggleMirror");
+
+    async Task EnableSound() => soundBlocked = !await JS.InvokeAsync<bool>("nookBooth.enableSound");
+
+    async Task PickBackground(string id)
+    {
+        bgId = id;
+        postShootBg = id;
+        await JS.InvokeVoidAsync("nookBooth.chooseBackground", id);
+    }
+
+    async Task PickFilter(string id)
+    {
+        filterId = id;
+        postShootFilter = id;
+        await JS.InvokeVoidAsync("nookBooth.chooseFilter", id);
+    }
+
+    async Task AddSticker(string kind) => await JS.InvokeVoidAsync("nookBooth.addSticker", kind);
+
+    async Task StickerAction(string action) => await JS.InvokeVoidAsync("nookBooth.stickerAction", action);
+
+    async Task RequestStart() => await JS.InvokeVoidAsync("nookBooth.requestStart");
+
+    async Task LeaveBooth()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("photobooth.unbindStripCanvas");
+            await JS.InvokeVoidAsync("nookBooth.leave");
+        }
+        catch {}
+        stage = Stage.Lobby;
+        room = inviteUrl = connection = "";
+        peerPresent = counting = soundBlocked = copied = false;
+        count = null;
+        hasStrip = false;
+    }
+
+    async Task RunSession()
+    {
+        if (counting) return;
+        counting = true;
+        hasStrip = false;
+        taken = 0;
+        try
+        {
+            await JS.InvokeVoidAsync("photobooth.reset");
+            for (var shot = 0; shot < ShotsPerStrip; shot++)
+            {
+                for (var c = 3; c >= 1; c--)
+                {
+                    count = c;
+                    StateHasChanged();
+                    await Task.Delay(1000);
+                }
+                count = null;
+
+                await JS.InvokeAsync<int>("nookBooth.snap");
+                taken++;
+                flash = true;
+                StateHasChanged();
+                await Task.Delay(200);
+                flash = false;
+                StateHasChanged();
+                await Task.Delay(500);
+            }
+
+            hasStrip = true;
+            postShootBg = bgId;
+            postShootFilter = filterId;
+            StateHasChanged();
+
+            await Task.Delay(60);
+            await RefreshStrip();
+        }
+        finally
+        {
+            counting = false;
+            count = null;
+            flash = false;
+            StateHasChanged();
+        }
+    }
+
+    async Task RefreshStrip()
+    {
+        if (!hasStrip) return;
+        var config = new
+        {
+            frameHex,
+            borderPattern,
+            borderPreset,
+            bgId = postShootBg,
+            filterId = postShootFilter,
+            dateText = DateTime.Now.ToString("MMM d, yyyy"),
+            darkText = frameHex == "#4A3B5C"
+        };
+        await JS.InvokeAsync<string>("photobooth.buildStrip", config);
+        await JS.InvokeVoidAsync("photobooth.bindStripCanvas", stripCanvasEl);
+    }
+
+    async Task SetFrameColor(string hex)
+    {
+        frameHex = hex;
+        await RefreshStrip();
+    }
+
+    async Task SetBorderPattern(string patternId)
+    {
+        borderPattern = patternId;
+        await RefreshStrip();
+    }
+
+    async Task SetBorderPreset(string presetId)
+    {
+        borderPreset = presetId;
+        await RefreshStrip();
+    }
+
+    async Task AddBorderSticker(string kind) =>
+        await JS.InvokeVoidAsync("photobooth.addBorderSticker", kind);
+
+    async Task BorderStickerAction(string action) =>
+        await JS.InvokeVoidAsync("photobooth.borderStickerAction", action);
+
+    async Task SetPostShootBackground(string id)
+    {
+        postShootBg = id;
+        await RefreshStrip();
+    }
+
+    async Task SetPostShootFilter(string id)
+    {
+        postShootFilter = id;
+        await RefreshStrip();
+    }
+
+    async Task Save(string mime, string ext) =>
+        await JS.InvokeVoidAsync("photobooth.download", $"my-virtual-nook-strip.{ext}", mime, 0.94);
+
+    async Task Share()
+    {
+        var shared = await JS.InvokeAsync<bool>("photobooth.share", "my-virtual-nook-strip.png");
+        if (!shared) await Save("image/png", "png");
+    }
+
+    // ---- Calls from booth.js ----
+    [JSInvokable]
+    public Task OnPeerChanged(bool present) => InvokeAsync(() =>
+    {
+        peerPresent = present;
+        if (!present) connection = "";
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task OnConnection(string state) => InvokeAsync(() => { connection = state; StateHasChanged(); });
+
+    [JSInvokable]
+    public Task OnBackground(string id) => InvokeAsync(() => { bgId = id; StateHasChanged(); });
+
+    [JSInvokable]
+    public Task OnFilter(string id) => InvokeAsync(() => { filterId = id; StateHasChanged(); });
+
+    [JSInvokable]
+    public Task OnSessionStart() => InvokeAsync(RunSession);
+
+    [JSInvokable]
+    public Task OnNeedsSoundTap() => InvokeAsync(() => { soundBlocked = true; StateHasChanged(); });
+
+    [JSInvokable]
+    public Task OnHubClosed() => InvokeAsync(() =>
+    {
+        if (stage == Stage.Lobby) return;
+        error = "The connection to the booth server was lost.";
+        stage = Stage.Lobby;
+        peerPresent = counting = false;
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("photobooth.unbindStripCanvas");
+            await JS.InvokeVoidAsync("nookBooth.leave");
+        }
+        catch {}
+        self?.Dispose();
+    }
+}

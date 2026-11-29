@@ -1,0 +1,325 @@
+@page "/planner"
+@inject NookService Nook
+
+<PageTitle>Planner - My Virtual Nook</PageTitle>
+
+<div class="relative flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="@Ui.Heading">Planner</h1>
+    <p class="mt-3 text-lg text-plum/80">Jot plans, schedules, trips, and memories across monthly or weekly views.</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="flex rounded-full bg-white/80 p-1 shadow-xs ring-1 ring-lilac/40">
+      <button type="button" @onclick="() => isWeekly = false"
+              class="rounded-full px-4 py-1.5 text-xs font-semibold transition @(!isWeekly ? "bg-plum text-white shadow-xs" : "text-plum/70 hover:text-plum")">
+        Monthly View
+      </button>
+      <button type="button" @onclick="() => isWeekly = true"
+              class="rounded-full px-4 py-1.5 text-xs font-semibold transition @(isWeekly ? "bg-plum text-white shadow-xs" : "text-plum/70 hover:text-plum")">
+        Weekly View
+      </button>
+    </div>
+    <span class="rounded-full bg-white/80 px-3.5 py-1 text-xs font-medium text-plum/75 shadow-xs ring-1 ring-lilac/40">
+      @(Nook.IsAccountSynced ? "Saved to your account" : "Guest mode · saved on this device")
+    </span>
+  </div>
+  @* Decorative stickers in vacant spaces *@
+  <Doodle Kind="flower" Fill="#FFB3D1" Class="floaty absolute -top-4 right-80 h-10 w-10 hidden lg:block opacity-80" Style="--r:-12deg" />
+  <Doodle Kind="star" Fill="#FFE066" Class="floaty floaty-slow absolute -top-2 right-64 h-8 w-8 hidden lg:block opacity-80" Style="--r:14deg" />
+  <Doodle Kind="sparkle" Fill="#8EDDF0" Class="floaty floaty-late absolute -top-3 right-48 h-9 w-9 hidden sm:block opacity-75" Style="--r:-8deg" />
+  <Doodle Kind="heart" Class="floaty absolute -top-1 right-20 h-7 w-7 hidden sm:block opacity-80" Style="--r:10deg" />
+</div>
+
+<div class="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+
+  @* Left Section: Calendar or Weekly Board *@
+  <section class="paper paper-sky tilt-c p-6 pt-8">
+    <span class="tape tape-sky"></span>
+
+    @if (!isWeekly)
+    {
+      @* ---------- MONTHLY VIEW ---------- *@
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" @onclick="() => ShiftMonth(-1)" class="@Ui.Secondary text-xs px-3 py-1.5" aria-label="Previous month">‹ Prev</button>
+        <h2 class="font-hand text-3xl text-plum">@month.ToString("MMMM yyyy")</h2>
+        <button type="button" @onclick="() => ShiftMonth(1)" class="@Ui.Secondary text-xs px-3 py-1.5" aria-label="Next month">Next ›</button>
+      </div>
+
+      <div class="mt-4 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-plum/70" aria-hidden="true">
+        @foreach (var name in WeekdayNames)
+        {
+          <span>@name</span>
+        }
+      </div>
+
+      <div class="mt-2 grid grid-cols-7 gap-1">
+        @for (var i = 0; i < lead; i++)
+        {
+          <span></span>
+        }
+        @for (var day = 1; day <= daysInMonth; day++)
+        {
+          var date = new DateOnly(month.Year, month.Month, day);
+          var count = items.Count(x => x.Date == date);
+          <button type="button" @onclick="() => selected = date" aria-label="@DayLabel(date, count)"
+                  class="relative aspect-square rounded-2xl text-sm transition @DayClass(date)">
+            @day
+            @if (count > 0)
+            {
+              <span class="absolute bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-plum"></span>
+            }
+          </button>
+        }
+      </div>
+    }
+    else
+    {
+      @* ---------- WEEKLY VIEW ---------- *@
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" @onclick="() => ShiftWeek(-1)" class="@Ui.Secondary text-xs px-3 py-1.5" aria-label="Previous week">‹ Prev Week</button>
+        <div class="text-center">
+          <h2 class="font-hand text-3xl text-plum">@WeekRangeLabel()</h2>
+          <span class="text-xs text-plum/60">Weekly Schedule &amp; Memories</span>
+        </div>
+        <button type="button" @onclick="() => ShiftWeek(1)" class="@Ui.Secondary text-xs px-3 py-1.5" aria-label="Next week">Next Week ›</button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        @foreach (var dayDate in CurrentWeekDays)
+        {
+          var dayPlans = items.Where(x => x.Date == dayDate).OrderBy(x => x.Done).ToList();
+          var isToday = dayDate == DateOnly.FromDateTime(DateTime.Today);
+          var isSel = dayDate == selected;
+          <div class="rounded-2xl border-2 p-3 transition @(isSel ? "border-plum bg-white shadow-sm ring-1 ring-plum/20" : isToday ? "border-butter bg-butter/30" : "border-white/70 bg-white/60")">
+            <div class="flex items-center justify-between">
+              <button type="button" @onclick="() => selected = dayDate" class="text-left font-hand text-xl font-bold text-plum hover:underline">
+                @dayDate.ToString("dddd, MMM d")
+                @if (isToday)
+                {
+                  <span class="ml-2 rounded-full bg-butter px-2.5 py-0.5 text-[10px] font-sans font-semibold text-plum">Today</span>
+                }
+              </button>
+              <button type="button" @onclick="() => selected = dayDate" class="rounded-full bg-lilac/30 px-2.5 py-0.5 text-xs font-semibold text-plum hover:bg-lilac/50">
+                + Add item
+              </button>
+            </div>
+
+            @if (dayPlans.Count > 0)
+            {
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                @foreach (var p in dayPlans)
+                {
+                  <span class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs shadow-xs @KindBg(p.Kind) @(p.Done ? "line-through opacity-60" : "")">
+                    <span>@KindIcon(p.Kind)</span>
+                    <span class="font-medium">@p.Title</span>
+                  </span>
+                }
+              </div>
+            }
+            else
+            {
+              <p class="mt-1 text-xs text-plum/50">No plans or memories yet for this day.</p>
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  @* Right Section: Selected Day Inspector & Item Form *@
+  <section class="paper paper-mint tilt-b p-6 pt-8">
+    <span class="tape tape-mint"></span>
+    <div class="flex items-center justify-between">
+      <h2 class="font-hand text-3xl leading-none text-plum">@selected.ToString("dddd, MMM d")</h2>
+      <span class="rounded-full bg-mint/50 px-2.5 py-0.5 text-xs font-semibold text-plum">@dayItems.Count</span>
+    </div>
+
+    @if (loading)
+    {
+      <p class="mt-4 text-plum/70">Loading planner...</p>
+    }
+    else if (dayItems.Count == 0)
+    {
+      <p class="mt-4 text-sm text-plum/70">Nothing recorded for this day yet. Add a plan, schedule, trip, or memory below!</p>
+    }
+    else
+    {
+      <ul class="nook-scroll mt-4 max-h-[300px] space-y-2 pr-1">
+        @foreach (var it in dayItems)
+        {
+          <li class="flex items-center gap-2 rounded-2xl px-3 py-2 shadow-xs transition @KindBg(it.Kind)">
+            <input type="checkbox" checked="@it.Done" @onchange="() => Toggle(it)" aria-label="@($"Done: {it.Title}")" class="h-5 w-5 shrink-0 accent-plum cursor-pointer" />
+            <span class="text-sm">@KindIcon(it.Kind)</span>
+            <span class="min-w-0 flex-1 break-words text-sm font-medium @(it.Done ? "line-through opacity-60" : "")">@it.Title</span>
+            <span class="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-plum">@it.Kind</span>
+            <button type="button" @onclick="() => Remove(it.Id)" class="@Ui.Ghost text-xs" aria-label="@($"Delete {it.Title}")">✕</button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (error is not null)
+    {
+      <p class="mt-3 rounded-2xl bg-blush px-4 py-2 text-sm" role="alert">@error</p>
+    }
+
+    <div class="mt-6 border-t-2 border-dashed border-lilac/60 pt-4">
+      <label class="block">
+        <span class="text-xs font-semibold text-plum">Add a plan, schedule, trip or memory</span>
+        <input @bind="title" @bind:event="oninput" @onkeydown="OnKey" maxlength="120" placeholder="e.g. Flight to Tokyo, Cozy cafe date, Finish project..." class="@($"{Ui.Input} mt-1")" />
+      </label>
+
+      <div class="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Kind">
+        @foreach (var k in Kinds)
+        {
+          <button type="button" role="radio" aria-checked="@Ui.B(k == kind)" @onclick="() => kind = k"
+                  class="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition @KindBg(k) @(k == kind ? "ring-2 ring-plum font-semibold shadow-xs" : "opacity-80 hover:opacity-100")">
+            <span>@KindIcon(k)</span>
+            <span>@k</span>
+          </button>
+        }
+      </div>
+
+      <button type="button" @onclick="Add" disabled="@(string.IsNullOrWhiteSpace(title) || busy)" class="@($"{Ui.Primary} mt-4 w-full")">
+        @(busy ? "Saving..." : "Add to " + selected.ToString("MMM d"))
+      </button>
+    </div>
+  </section>
+</div>
+
+@code {
+    int nextYear = DateTime.Today.Year + 1;
+    int daysLeft => (new DateTime(DateTime.Today.Year + 1, 1, 1) - DateTime.Today).Days;
+
+    static readonly string[] Kinds = { "Plan", "Schedule", "Trip", "Memory" };
+    static readonly string[] WeekdayNames = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+
+    List<PlanItemDto> items = new();
+    DateOnly month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateOnly selected = DateOnly.FromDateTime(DateTime.Today);
+    DateOnly weekStart = DateOnly.FromDateTime(DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek));
+    bool isWeekly = false;
+    string title = "";
+    string kind = "Plan";
+    bool loading = true;
+    bool busy;
+    string? error;
+
+    int lead => (int)month.DayOfWeek;
+    int daysInMonth => DateTime.DaysInMonth(month.Year, month.Month);
+    List<PlanItemDto> dayItems => items.Where(i => i.Date == selected).OrderBy(i => i.Done).ToList();
+
+    List<DateOnly> CurrentWeekDays =>
+        Enumerable.Range(0, 7).Select(i => weekStart.AddDays(i)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            items = await Nook.GetPlansAsync();
+        }
+        catch
+        {
+            error = "Could not load your planner.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    void ShiftMonth(int n) => month = month.AddMonths(n);
+
+    void ShiftWeek(int n)
+    {
+        weekStart = weekStart.AddDays(n * 7);
+        selected = weekStart;
+    }
+
+    string WeekRangeLabel()
+    {
+        var end = weekStart.AddDays(6);
+        return $"{weekStart:MMM d} – {end:MMM d, yyyy}";
+    }
+
+    string DayLabel(DateOnly d, int count) =>
+        count == 0 ? d.ToString("MMMM d") : $"{d:MMMM d}, {count} item{(count == 1 ? "" : "s")}";
+
+    string DayClass(DateOnly d)
+    {
+        if (d == selected) return "bg-sky ring-2 ring-plum font-semibold shadow-xs";
+        if (d == DateOnly.FromDateTime(DateTime.Today)) return "bg-butter ring-1 ring-plum/30";
+        return "bg-white/70 hover:bg-white";
+    }
+
+    static string KindBg(string k) => k switch
+    {
+        "Schedule" => "bg-butter/85",
+        "Trip" => "bg-mint/85",
+        "Memory" => "bg-blush/85",
+        _ => "bg-sky/85",
+    };
+
+    static string KindIcon(string k) => k switch
+    {
+        "Schedule" => "⏰",
+        "Trip" => "✈️",
+        "Memory" => "🌸",
+        _ => "📌",
+    };
+
+    async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Add();
+    }
+
+    async Task Add()
+    {
+        if (string.IsNullOrWhiteSpace(title) || busy) return;
+        error = null;
+        busy = true;
+        try
+        {
+            var created = await Nook.AddPlanAsync(selected, title.Trim(), kind);
+            items.Add(created);
+            title = "";
+        }
+        catch
+        {
+            error = "Could not add item.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    async Task Toggle(PlanItemDto it)
+    {
+        error = null;
+        try
+        {
+            var updated = await Nook.TogglePlanAsync(it);
+            var i = items.FindIndex(x => x.Id == it.Id);
+            if (i >= 0) items[i] = updated;
+        }
+        catch
+        {
+            error = "Could not update item.";
+        }
+    }
+
+    async Task Remove(Guid id)
+    {
+        error = null;
+        try
+        {
+            await Nook.DeletePlanAsync(id);
+            items.RemoveAll(x => x.Id == id);
+        }
+        catch
+        {
+            error = "Could not delete item.";
+        }
+    }
+}

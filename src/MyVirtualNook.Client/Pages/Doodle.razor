@@ -1,0 +1,34 @@
+@* A small sticker-style shape (white outline, soft shadow). Decorative only, so screen readers skip it. *@
+<svg viewBox="-60 -60 120 120" class="@Class" style="@Style" aria-hidden="true" focusable="false">
+  <g stroke="#ffffff" stroke-width="12" stroke-linejoin="round" paint-order="stroke" fill="@Fill"
+     style="filter: drop-shadow(0 4px 5px rgba(74,59,92,.3))">
+    @switch (Kind)
+    {
+      case "star":
+        <path d="M0 -46 L11.8 -16.2 L43.7 -14.2 L19 6.2 L27 37.2 L0 20 L-27 37.2 L-19 6.2 L-43.7 -14.2 L-11.8 -16.2 Z" />
+        break;
+      case "sparkle":
+        <path d="M0 -46 C4 -12 12 -4 46 0 C12 4 4 12 0 46 C-4 12 -12 4 -46 0 C-12 -4 -4 -12 0 -46 Z" />
+        break;
+      case "flower":
+        <circle cx="0" cy="-26" r="19" />
+        <circle cx="25" cy="-8" r="19" />
+        <circle cx="15" cy="21" r="19" />
+        <circle cx="-15" cy="21" r="19" />
+        <circle cx="-25" cy="-8" r="19" />
+        <circle cx="0" cy="0" r="13" fill="#FFE066" stroke="none" />
+        break;
+      default:
+        <path d="M0 38 C-62 -2 -38 -46 0 -16 C38 -46 62 -2 0 38 Z" />
+        break;
+    }
+  </g>
+</svg>
+
+@code {
+    /// <summary>heart, star, sparkle or flower</summary>
+    [Parameter] public string Kind { get; set; } = "heart";
+    [Parameter] public string Fill { get; set; } = "#FF8FAB";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Style { get; set; }
+}

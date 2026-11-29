@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MyVirtualNook.Api/MyVirtualNook.Api.csproj" />
+    <Project Path="src/MyVirtualNook.Client/MyVirtualNook.Client.csproj" />
+    <Project Path="src/MyVirtualNook.Shared/MyVirtualNook.Shared.csproj" />
+  </Folder>
+</Solution>
