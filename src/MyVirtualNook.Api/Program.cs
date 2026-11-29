@@ -60,8 +60,15 @@ app.UseCors("nook");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/", () => "My Virtual Nook API is running.");
+// Serve Blazor WebAssembly static files
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
+
+app.MapGet("/health", () => "My Virtual Nook API is running.");
 app.MapControllers();
 app.MapHub<BoothHub>("/boothhub");
+
+// Fallback: any non-API route returns index.html (for Blazor client-side routing)
+app.MapFallbackToFile("index.html");
 
 app.Run();
