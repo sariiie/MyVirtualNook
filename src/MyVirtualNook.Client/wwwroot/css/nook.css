@@ -37,6 +37,12 @@ body {
   background-attachment: fixed;
 }
 
+@media (max-width: 768px) {
+  body {
+    background-attachment: scroll;
+  }
+}
+
 /* Custom cozy scrollbars (page + inner scroll panes) */
 ::-webkit-scrollbar {
   width: 9px;

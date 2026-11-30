@@ -31,6 +31,7 @@ window.photobooth = (() => {
   let soloStream = null, soloVideo = null, soloCanvas = null, soloCtx = null, soloDotnet = null;
   let soloRaf = 0, soloBgId = "none", soloFilterId = "normal", soloMirror = true;
   let soloStickers = [], soloSelected = null, soloDrag = null, soloBound = false;
+  let soloVisible = true, soloObserver = null, lastSoloFrame = 0;
   let segmenter = null, segLoading = false, usingGpu = true, segErrors = 0, lastTs = 0, lastSeg = 0, segEvery = 60;
   let flip = null, maskImage = null;
   const maskCanvas = document.createElement("canvas");
@@ -80,6 +81,13 @@ window.photobooth = (() => {
     await soloVideo.play();
 
     bindSoloPointer();
+    soloVisible = true;
+    if ("IntersectionObserver" in window && soloCanvas) {
+      soloObserver = new IntersectionObserver(entries => {
+        soloVisible = entries[0] ? entries[0].isIntersecting : true;
+      }, { threshold: 0.05 });
+      soloObserver.observe(soloCanvas);
+    }
     soloRaf = requestAnimationFrame(soloLoop);
 
     // Preload background-removal model in background so virtual BGs work before or after snapping.
@@ -91,6 +99,7 @@ window.photobooth = (() => {
   function stop() {
     cancelAnimationFrame(soloRaf);
     soloRaf = 0;
+    if (soloObserver) { soloObserver.disconnect(); soloObserver = null; }
     if (soloStream) { soloStream.getTracks().forEach(t => t.stop()); soloStream = null; }
     soloCutout.ready = false;
     unbindSoloPointer();
@@ -197,6 +206,11 @@ window.photobooth = (() => {
 
   function soloLoop(t) {
     soloRaf = requestAnimationFrame(soloLoop);
+    // Pause rendering/segmentation when scrolled off-screen to keep page scrolling smooth
+    if (!soloVisible) return;
+    // Cap live preview to ~30fps to prevent mobile CPU/scroll lag
+    if (t - lastSoloFrame < 32) return;
+    lastSoloFrame = t;
     if (segmenter && soloVideo && soloVideo.readyState >= 2 && soloVideo.videoWidth && t - lastSeg >= segEvery) {
       lastSeg = t;
       const t0 = performance.now();
@@ -574,6 +588,14 @@ window.photobooth = (() => {
     redrawStrip();
   }
 
+  function dataUrlToBlob(dataUrl, mime) {
+    const parts = dataUrl.split(",");
+    const bin = atob(parts[1]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
   function triggerBlobDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -586,46 +608,35 @@ window.photobooth = (() => {
     setTimeout(() => {
       a.remove();
       URL.revokeObjectURL(url);
-    }, 1500);
+    }, 3000);
   }
 
   function download(filename, mime, quality) {
     redrawStrip();
     if (!strip) return false;
-    return new Promise(resolve => {
-      if (strip.toBlob) {
-        strip.toBlob(blob => {
-          if (blob) {
-            triggerBlobDownload(blob, filename);
-            resolve(true);
-            return;
-          }
-          // Fallback to data URL if toBlob returned null
-          const a = document.createElement("a");
-          a.href = strip.toDataURL(mime, quality);
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(() => a.remove(), 1000);
-          resolve(true);
-        }, mime, quality);
-      } else {
-        const a = document.createElement("a");
-        a.href = strip.toDataURL(mime, quality);
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => a.remove(), 1000);
-        resolve(true);
+    const dataUrl = strip.toDataURL(mime, quality);
+    const blob = dataUrlToBlob(dataUrl, mime);
+
+    // On iOS, <a download> is unreliable; use native Share Sheet (Save Image / Save to Files) if supported
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isIOS && navigator.canShare) {
+      const file = new File([blob], filename, { type: mime });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: filename }).catch(() => {});
+        return true;
       }
-    });
+    }
+
+    triggerBlobDownload(blob, filename);
+    return true;
   }
 
   async function share(filename) {
     redrawStrip();
-    if (!strip || !strip.toBlob) return false;
-    const blob = await new Promise(res => strip.toBlob(res, "image/png"));
-    if (!blob) return false;
+    if (!strip) return false;
+    const dataUrl = strip.toDataURL("image/png");
+    const blob = dataUrlToBlob(dataUrl, "image/png");
     const file = new File([blob], filename, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
