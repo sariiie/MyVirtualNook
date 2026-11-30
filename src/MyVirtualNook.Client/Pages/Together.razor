@@ -768,13 +768,29 @@ else
         await RefreshStrip();
     }
 
-    async Task Save(string mime, string ext) =>
-        await JS.InvokeVoidAsync("photobooth.download", $"my-virtual-nook-strip.{ext}", mime, 0.94);
+    async Task Save(string mime, string ext)
+    {
+        try
+        {
+            await JS.InvokeAsync<bool>("photobooth.download", $"my-virtual-nook-strip.{ext}", mime, 0.94);
+        }
+        catch (Exception ex)
+        {
+            error = "Could not save strip: " + ex.Message;
+        }
+    }
 
     async Task Share()
     {
-        var shared = await JS.InvokeAsync<bool>("photobooth.share", "my-virtual-nook-strip.png");
-        if (!shared) await Save("image/png", "png");
+        try
+        {
+            var shared = await JS.InvokeAsync<bool>("photobooth.share", "my-virtual-nook-strip.png");
+            if (!shared) await Save("image/png", "png");
+        }
+        catch
+        {
+            await Save("image/png", "png");
+        }
     }
 
     // ---- Calls from booth.js ----

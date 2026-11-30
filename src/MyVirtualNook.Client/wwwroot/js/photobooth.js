@@ -574,23 +574,67 @@ window.photobooth = (() => {
     redrawStrip();
   }
 
-  function download(filename, mime, quality) {
-    redrawStrip();
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = strip.toDataURL(mime, quality);
+    a.href = url;
     a.download = filename;
+    a.rel = "noopener";
+    a.style.display = "none";
     document.body.appendChild(a);
     a.click();
-    a.remove();
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  function download(filename, mime, quality) {
+    redrawStrip();
+    if (!strip) return false;
+    return new Promise(resolve => {
+      if (strip.toBlob) {
+        strip.toBlob(blob => {
+          if (blob) {
+            triggerBlobDownload(blob, filename);
+            resolve(true);
+            return;
+          }
+          // Fallback to data URL if toBlob returned null
+          const a = document.createElement("a");
+          a.href = strip.toDataURL(mime, quality);
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => a.remove(), 1000);
+          resolve(true);
+        }, mime, quality);
+      } else {
+        const a = document.createElement("a");
+        a.href = strip.toDataURL(mime, quality);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 1000);
+        resolve(true);
+      }
+    });
   }
 
   async function share(filename) {
     redrawStrip();
+    if (!strip || !strip.toBlob) return false;
     const blob = await new Promise(res => strip.toBlob(res, "image/png"));
+    if (!blob) return false;
     const file = new File([blob], filename, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: "Our photobooth strip" });
-      return true;
+      try {
+        await navigator.share({ files: [file], title: "Our photobooth strip" });
+        return true;
+      } catch (e) {
+        if (e && e.name === "AbortError") return true;
+        return false;
+      }
     }
     return false;
   }
