@@ -37,38 +37,68 @@
           </div>
         </a>
 
-        @* Mobile quick auth pill *@
-        <div class="md:hidden">
+        @* Mobile: auth pill + burger button *@
+        <div class="md:hidden flex items-center gap-2">
           @if (Auth.IsAuthenticated && Auth.CurrentUser is { } mobileUser)
           {
-            <div class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-plum shadow-sm ring-1 ring-lilac/50">
-                <span class="h-2 w-2 rounded-full bg-leaf"></span>
-                @mobileUser.DisplayName
-              </span>
-              <button type="button" @onclick="SignOut" class="rounded-full bg-blush/80 px-2.5 py-1 text-xs font-semibold text-plum">Out</button>
-            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-plum shadow-sm ring-1 ring-lilac/50">
+              <span class="h-2 w-2 rounded-full bg-leaf"></span>
+              @mobileUser.DisplayName
+            </span>
           }
           else
           {
             <a href="login" class="rounded-full bg-blush px-3.5 py-1.5 text-xs font-semibold text-plum shadow-sm">Sign in</a>
           }
+          <button type="button" @onclick="ToggleMobileMenu"
+                  aria-label="@(mobileMenuOpen ? "Close menu" : "Open menu")"
+                  aria-expanded="@mobileMenuOpen"
+                  class="grid h-9 w-9 place-items-center rounded-2xl bg-white/80 shadow-sm ring-1 ring-lilac/40 transition active:scale-95">
+            @if (mobileMenuOpen)
+            {
+              <svg class="h-5 w-5 text-plum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12"/>
+              </svg>
+            }
+            else
+            {
+              <svg class="h-5 w-5 text-plum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M4 6h16M4 12h16M4 18h16"/>
+              </svg>
+            }
+          </button>
         </div>
       </div>
 
-      @* ---------- Mobile Nav Chips (horizontal touch scroll) ---------- *@
-      <nav aria-label="Main Mobile" class="nook-scroll-x flex gap-2 px-4 pb-3 pt-1 md:hidden">
-        @foreach (var item in Items)
-        {
-          <NavLink href="@item.Href"
-                   Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)"
-                   ActiveClass="active bg-white text-plum font-semibold shadow-xs ring-2 ring-plum/15"
-                   class="flex shrink-0 items-center gap-2 rounded-full bg-white/60 px-3 py-1.5 text-xs font-medium text-plum/80">
-            <span class="h-4 w-4 shrink-0 text-plum/80" aria-hidden="true">@((MarkupString)item.Svg)</span>
-            <span>@item.Label</span>
-          </NavLink>
-        }
-      </nav>
+      @* ---------- Mobile Burger Menu Overlay ---------- *@
+      @if (mobileMenuOpen)
+      {
+        <div class="fixed inset-0 z-40 bg-plum/30 backdrop-blur-sm md:hidden" @onclick="CloseMobileMenu"></div>
+        <div class="fixed left-0 right-0 top-[72px] z-50 mx-3 rounded-3xl border-2 border-white/90 bg-cream p-3 shadow-2xl md:hidden animate-drop">
+          <nav aria-label="Main Mobile Menu" class="grid grid-cols-2 gap-2">
+            @foreach (var item in Items)
+            {
+              <NavLink href="@item.Href"
+                       Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)"
+                       ActiveClass="ring-2 ring-plum/30 bg-white shadow font-semibold"
+                       @onclick="CloseMobileMenu"
+                       class="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm font-medium text-plum/80 transition @item.Bg hover:bg-white">
+                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/70 shadow-xs">
+                  <span class="h-4 w-4">@((MarkupString)item.Svg)</span>
+                </span>
+                <span class="truncate">@item.Label</span>
+              </NavLink>
+            }
+          </nav>
+          @if (Auth.IsAuthenticated)
+          {
+            <div class="mt-3 border-t border-lilac/30 pt-3 px-1 flex items-center justify-between">
+              <span class="text-xs text-plum/60 font-medium">Signed in as @Auth.CurrentUser?.DisplayName</span>
+              <button type="button" @onclick="SignOut" class="rounded-xl bg-blush/70 px-3 py-1 text-xs font-semibold text-plum">Sign out</button>
+            </div>
+          }
+        </div>
+      }
 
       @* ---------- Desktop Nav Pane (Dedicated vertical scroll pane) ---------- *@
       <nav aria-label="Main Desktop" class="hidden md:flex md:flex-col md:flex-1 md:min-h-0 md:gap-1.5 md:overflow-y-auto md:px-3 md:pt-2.5 md:pb-6 nook-scroll" style="overflow-y: auto !important; max-height: 100%;">
@@ -135,6 +165,10 @@
 </div>
 
 @code {
+    bool mobileMenuOpen;
+    void ToggleMobileMenu() => mobileMenuOpen = !mobileMenuOpen;
+    void CloseMobileMenu() => mobileMenuOpen = false;
+
     record NavItem(string Href, string Label, string Svg, string Bg);
 
     static readonly NavItem[] Items =
