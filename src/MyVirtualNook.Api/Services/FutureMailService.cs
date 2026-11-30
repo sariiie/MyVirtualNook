@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Mail;
 using System.Net.Mime;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MyVirtualNook.Api.Data;
@@ -14,13 +16,21 @@ public class SmtpOptions
     public string Username { get; set; } = "";
     public string Password { get; set; } = "";
     public string FromName { get; set; } = "My Virtual Nook";
+    public string WebhookUrl { get; set; } = "";
+    public string WebhookSecret { get; set; } = "";
 }
 
 public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailSender> logger)
 {
-    public bool IsConfigured =>
+    private static readonly HttpClient WebhookHttp = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    public bool HasWebhook => !string.IsNullOrWhiteSpace(options.Value.WebhookUrl);
+
+    public bool HasSmtp =>
         !string.IsNullOrWhiteSpace(options.Value.Username) &&
         !string.IsNullOrWhiteSpace(options.Value.Password);
+
+    public bool IsConfigured => HasWebhook || HasSmtp;
 
     public async Task SendCapsuleAsync(CapsuleEntity capsule, CancellationToken ct = default)
     {
@@ -100,6 +110,12 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
         string? attachmentData,
         CancellationToken ct)
     {
+        if (HasWebhook)
+        {
+            await SendViaWebhookAsync(toEmail, subject, body, attachmentName, attachmentData, ct);
+            return;
+        }
+
         var cfg = options.Value;
         using var msg = new MailMessage
         {
@@ -115,10 +131,7 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
             !string.IsNullOrWhiteSpace(attachmentData))
         {
             var mediaType = ResolveAttachmentMediaType(attachmentName, attachmentData);
-            var base64 = attachmentData;
-            var commaIdx = base64.IndexOf(',');
-            if (commaIdx >= 0) base64 = base64[(commaIdx + 1)..];
-            var bytes = Convert.FromBase64String(base64);
+            var bytes = Convert.FromBase64String(StripDataUriPrefix(attachmentData));
             attachmentStream = new MemoryStream(bytes);
             msg.Attachments.Add(new Attachment(attachmentStream, attachmentName, mediaType));
         }
@@ -137,6 +150,55 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
         {
             attachmentStream?.Dispose();
         }
+    }
+
+    private async Task SendViaWebhookAsync(
+        string toEmail,
+        string subject,
+        string body,
+        string? attachmentName,
+        string? attachmentData,
+        CancellationToken ct)
+    {
+        var cfg = options.Value;
+        var hasAttachment = !string.IsNullOrWhiteSpace(attachmentName) && !string.IsNullOrWhiteSpace(attachmentData);
+
+        var payload = new
+        {
+            secret = cfg.WebhookSecret,
+            to = toEmail,
+            subject,
+            body,
+            fromName = cfg.FromName,
+            attachmentName = hasAttachment ? attachmentName : null,
+            attachmentMediaType = hasAttachment ? ResolveAttachmentMediaType(attachmentName!, attachmentData!) : null,
+            attachmentBase64 = hasAttachment ? StripDataUriPrefix(attachmentData!) : null,
+        };
+
+        using var resp = await WebhookHttp.PostAsJsonAsync(cfg.WebhookUrl.Trim(), payload, ct);
+        var responseText = await resp.Content.ReadAsStringAsync(ct);
+
+        if (resp.RequestMessage?.RequestUri?.Host.Contains("accounts.google.com", StringComparison.OrdinalIgnoreCase) == true)
+            throw new InvalidOperationException("Email webhook redirected to Google login. Deploy the Apps Script with 'Who has access: Anyone'.");
+
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Email webhook returned HTTP {(int)resp.StatusCode}: {responseText}");
+
+        if (responseText.TrimStart().StartsWith('{'))
+        {
+            using var doc = JsonDocument.Parse(responseText);
+            if (doc.RootElement.TryGetProperty("ok", out var okProp) && !okProp.GetBoolean())
+            {
+                var err = doc.RootElement.TryGetProperty("error", out var errProp) ? errProp.GetString() : "Unknown error";
+                throw new InvalidOperationException($"Email webhook error: {err}");
+            }
+        }
+    }
+
+    private static string StripDataUriPrefix(string data)
+    {
+        var commaIdx = data.IndexOf(',');
+        return commaIdx >= 0 ? data[(commaIdx + 1)..] : data;
     }
 
     private static string ResolveAttachmentMediaType(string attachmentName, string attachmentData)
