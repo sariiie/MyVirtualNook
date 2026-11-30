@@ -6,7 +6,7 @@
 <div class="relative flex flex-wrap items-end justify-between gap-3">
   <div>
     <h1 class="@Ui.Heading">Future Mail</h1>
-    <p class="mt-3 text-lg text-plum/80">Write a letter or attach a PDF to send to yourself or a friend in 1, 5, or 10 years.</p>
+    <p class="mt-3 text-lg text-plum/80">Write a letter or attach a PDF or image to send to yourself or a friend in 1, 5, or 10 years.</p>
   </div>
   <div class="flex items-center gap-2">
     <span class="rounded-full bg-white/80 px-3.5 py-1 text-xs font-medium text-plum/75 shadow-xs ring-1 ring-lilac/40">
@@ -40,27 +40,34 @@
       <textarea @bind="letter" @bind:event="oninput" rows="7" placeholder="Dear future me / dearest friend..." class="@($"{Ui.Input} nook-scroll mt-1 resize-none")" style="resize:none"></textarea>
     </label>
 
-    @* PDF Attachment Box *@
+    @* PDF or Image Attachment Box *@
     <div class="mt-4 rounded-2xl border-2 border-dashed border-butter/90 bg-white/50 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-plum/80">
           <svg class="h-4 w-4 text-plum/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-          <span>Attach a PDF document (optional)</span>
+          <span>Attach a PDF or image (optional)</span>
         </span>
-        <label for="mail-pdf-upload" class="cursor-pointer rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-plum shadow-xs ring-1 ring-lilac/40 transition hover:bg-butter/40">
-          @(string.IsNullOrEmpty(pdfName) ? "Attach PDF" : "Change PDF")
+        <label for="mail-file-upload" class="cursor-pointer rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-plum shadow-xs ring-1 ring-lilac/40 transition hover:bg-butter/40">
+          @(string.IsNullOrEmpty(attachmentName) ? "Attach file" : "Change file")
         </label>
-        <InputFile id="mail-pdf-upload" OnChange="HandlePdfSelected" accept="application/pdf" class="hidden" />
+        <InputFile id="mail-file-upload" OnChange="HandleAttachmentSelected" accept="application/pdf,image/*" class="hidden" />
       </div>
 
-      @if (!string.IsNullOrEmpty(pdfName))
+      @if (!string.IsNullOrEmpty(attachmentName))
       {
-        <div class="mt-3 flex items-center justify-between rounded-xl bg-white/90 p-2.5 shadow-xs">
+        <div class="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white/90 p-2.5 shadow-xs">
           <div class="flex items-center gap-2 overflow-hidden">
-            <svg class="h-5 w-5 text-plum/70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            <span class="truncate text-xs font-semibold text-plum">@pdfName</span>
+            @if (IsImageData(attachmentData))
+            {
+              <img src="@attachmentData" alt="@attachmentName" class="h-9 w-9 rounded-lg object-cover shrink-0 border border-lilac/40" />
+            }
+            else
+            {
+              <svg class="h-5 w-5 text-plum/70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            }
+            <span class="truncate text-xs font-semibold text-plum">@attachmentName</span>
           </div>
-          <button type="button" @onclick="ClearPdf" class="text-xs font-medium text-rose hover:underline">Remove</button>
+          <button type="button" @onclick="ClearAttachment" class="text-xs font-medium text-rose hover:underline shrink-0">Remove</button>
         </div>
       }
     </div>
@@ -170,12 +177,16 @@
 
             @if (!string.IsNullOrEmpty(c.AttachmentName) && !string.IsNullOrEmpty(c.AttachmentData))
             {
-              <div class="mt-2">
+              <div class="mt-2 space-y-2">
+                @if (IsImageData(c.AttachmentData))
+                {
+                  <img src="@c.AttachmentData" alt="@c.AttachmentName" class="max-h-36 rounded-xl border border-lilac/40 object-cover shadow-2xs" />
+                }
                 <a href="@c.AttachmentData" download="@c.AttachmentName"
                    class="inline-flex items-center gap-2 rounded-xl bg-blush/60 px-3 py-1.5 text-xs font-semibold text-plum shadow-xs ring-1 ring-plum/10 hover:bg-blush">
                   <svg class="h-3.5 w-3.5 text-plum/70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                   <span class="truncate max-w-[200px]">@c.AttachmentName</span>
-                  <span class="text-[10px] text-plum/70">Download PDF</span>
+                  <span class="text-[10px] text-plum/70">@(IsImageData(c.AttachmentData) ? "Download image" : "Download PDF")</span>
                 </a>
               </div>
             }
@@ -194,8 +205,8 @@
 
     List<CapsuleDto> capsules = new();
     string toEmail = "", subject = "", letter = "";
-    string? pdfName;
-    string? pdfData;
+    string? attachmentName;
+    string? attachmentData;
     int years = 1;
     bool useCustomDate;
     DateTime customDateTime = DateTime.Now.AddHours(1);
@@ -257,7 +268,10 @@
         }
     }
 
-    async Task HandlePdfSelected(InputFileChangeEventArgs e)
+    static bool IsImageData(string? data) =>
+        !string.IsNullOrEmpty(data) && data.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase);
+
+    async Task HandleAttachmentSelected(InputFileChangeEventArgs e)
     {
         error = null;
         var file = e.File;
@@ -265,29 +279,37 @@
 
         if (file.Size > 10 * 1024 * 1024)
         {
-            error = "Please choose a PDF under 10MB.";
+            error = "Please choose a file under 10MB.";
             return;
         }
 
         try
         {
-            pdfName = file.Name;
+            attachmentName = file.Name;
+            var mime = string.IsNullOrWhiteSpace(file.ContentType)
+                ? (file.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+                    : file.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || file.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ? "image/jpeg"
+                    : file.Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? "image/gif"
+                    : file.Name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+                    : "application/pdf")
+                : file.ContentType;
+
             using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);
             var base64 = Convert.ToBase64String(ms.ToArray());
-            pdfData = $"data:application/pdf;base64,{base64}";
+            attachmentData = $"data:{mime};base64,{base64}";
         }
         catch (Exception ex)
         {
-            error = "Failed to load PDF: " + ex.Message;
+            error = "Failed to load attachment: " + ex.Message;
         }
     }
 
-    void ClearPdf()
+    void ClearAttachment()
     {
-        pdfName = null;
-        pdfData = null;
+        attachmentName = null;
+        attachmentData = null;
     }
 
     async Task Seal()
@@ -301,9 +323,9 @@
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(letter) && string.IsNullOrWhiteSpace(pdfData))
+        if (string.IsNullOrWhiteSpace(letter) && string.IsNullOrWhiteSpace(attachmentData))
         {
-            error = "Write a letter or attach a PDF to seal.";
+            error = "Write a letter or attach a PDF or image to seal.";
             return;
         }
 
@@ -313,7 +335,7 @@
             DateTime? deliverAtUtc = useCustomDate
                 ? DateTime.SpecifyKind(customDateTime, DateTimeKind.Local).ToUniversalTime()
                 : null;
-            var created = await Nook.AddCapsuleAsync(DeliverOn, toEmail.Trim(), subject.Trim(), letter.Trim(), pdfName, pdfData, deliverAtUtc);
+            var created = await Nook.AddCapsuleAsync(DeliverOn, toEmail.Trim(), subject.Trim(), letter.Trim(), attachmentName, attachmentData, deliverAtUtc);
             capsules.Add(created);
             sealedMessage = useCustomDate
                 ? $"Sealed! Scheduled for {DeliverAtLocal:MMMM d, yyyy 'at' h:mm tt}."
@@ -321,7 +343,7 @@
             toEmail = "";
             subject = "";
             letter = "";
-            ClearPdf();
+            ClearAttachment();
         }
         catch
         {

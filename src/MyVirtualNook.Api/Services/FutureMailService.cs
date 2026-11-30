@@ -130,6 +130,14 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
             attachmentData.StartsWith("data:image/jpeg", StringComparison.OrdinalIgnoreCase))
             return MediaTypeNames.Image.Jpeg;
 
+        if (attachmentName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ||
+            attachmentData.StartsWith("data:image/gif", StringComparison.OrdinalIgnoreCase))
+            return MediaTypeNames.Image.Gif;
+
+        if (attachmentName.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ||
+            attachmentData.StartsWith("data:image/webp", StringComparison.OrdinalIgnoreCase))
+            return "image/webp";
+
         return MediaTypeNames.Application.Pdf;
     }
 }
