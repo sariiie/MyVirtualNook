@@ -20,23 +20,31 @@ window.nookBooth = (() => {
   let dotnet, conn, pc, slot = 0;
   let canvas, ctx, localVideo, remoteVideo, localStream;
   let bgId = "cotton", bgCanvas = null, filterId = "normal";
-  let segmenter = null, usingGpu = true, segErrors = 0, lastTs = 0;
-  let rafId = 0, lastSeg = 0, segEvery = 60;
-  let leaving = false;
+  let visionFileset = null, usingGpu = true, segErrors = 0;
+  let rafId = 0, lastFrame = 0, lastSeg = 0, segEvery = 55, segTurn = 0;
+  let leaving = false, pointerBound = false;
 
   const mirror = { local: false, remote: false };
   try { mirror.local = localStorage.getItem("nook.mirror") === "1"; } catch {}
-  let flip = null;
 
   let stickers = [];
   let selected = null;
   let drag = null, sendTimer = 0;
   const pendingIce = [];
   const cut = { local: makeCut(), remote: makeCut() };
-  const maskCanvas = document.createElement("canvas");
-  let maskImage = null;
 
-  function makeCut() { return { canvas: document.createElement("canvas"), ready: false }; }
+  function makeCut() {
+    return {
+      canvas: document.createElement("canvas"),
+      maskCanvas: document.createElement("canvas"),
+      maskImage: null,
+      flip: null,
+      segmenter: null,
+      lastTs: 0,
+      busy: false,
+      ready: false,
+    };
+  }
 
   // ---- Server base ----
   let configuredHubBase = "";
@@ -141,12 +149,22 @@ window.nookBooth = (() => {
     sendStickers();
   }
   function bindPointer() {
+    if (!canvas || pointerBound) return;
+    pointerBound = true;
     canvas.style.cursor = "grab";
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onUp);
     syncTouch();
+  }
+  function unbindPointer() {
+    if (!canvas || !pointerBound) return;
+    pointerBound = false;
+    canvas.removeEventListener("pointerdown", onDown);
+    canvas.removeEventListener("pointermove", onMove);
+    canvas.removeEventListener("pointerup", onUp);
+    canvas.removeEventListener("pointercancel", onUp);
   }
 
   function addSticker(kind) {
@@ -178,32 +196,56 @@ window.nookBooth = (() => {
   }
 
   // ---- Cutting people out ----
-  async function ensureSegmenter(forceCpu = false) {
-    if (segmenter) return;
-    const { FilesetResolver, ImageSegmenter } = await import(`${VISION}/vision_bundle.mjs`);
-    const fileset = await FilesetResolver.forVisionTasks(`${VISION}/wasm`);
+  async function createSegmenter(fileset, forceCpu) {
+    const { ImageSegmenter } = await import(`${VISION}/vision_bundle.mjs`);
     const make = delegate => ImageSegmenter.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: MODEL, delegate },
       runningMode: "VIDEO",
       outputConfidenceMasks: true,
       outputCategoryMask: false,
     });
-    if (forceCpu) { usingGpu = false; segmenter = await make("CPU"); return; }
-    try { segmenter = await make("GPU"); }
-    catch { usingGpu = false; segmenter = await make("CPU"); }
+    if (forceCpu) { usingGpu = false; return await make("CPU"); }
+    try { return await make("GPU"); }
+    catch { usingGpu = false; return await make("CPU"); }
+  }
+
+  async function ensureSegmenter(forceCpu = false) {
+    if (!visionFileset) {
+      const { FilesetResolver } = await import(`${VISION}/vision_bundle.mjs`);
+      visionFileset = await FilesetResolver.forVisionTasks(`${VISION}/wasm`);
+    }
+    if (!cut.local.segmenter || forceCpu) {
+      cut.local.segmenter?.close?.();
+      cut.local.segmenter = await createSegmenter(visionFileset, forceCpu);
+    }
+    if (!cut.remote.segmenter || forceCpu) {
+      cut.remote.segmenter?.close?.();
+      cut.remote.segmenter = await createSegmenter(visionFileset, forceCpu);
+    }
   }
 
   function segment(video, target) {
-    if (!segmenter || video.readyState < 2 || !video.videoWidth) return;
-    lastTs = Math.max(performance.now(), lastTs + 1);
-    segmenter.segmentForVideo(video, lastTs, result => {
-      const m = result.confidenceMasks && result.confidenceMasks[0];
-      if (m) paintCutout(video, target, m.getAsFloat32Array(), m.width, m.height);
-    });
+    if (!target.segmenter || target.busy || video.readyState < 2 || !video.videoWidth) return;
+    target.busy = true;
+    target.lastTs = Math.max(performance.now(), target.lastTs + 1);
+    try {
+      target.segmenter.segmentForVideo(video, target.lastTs, result => {
+        try {
+          const m = result && result.confidenceMasks && result.confidenceMasks[0];
+          if (m) paintCutout(video, target, m.getAsFloat32Array(), m.width, m.height);
+        } finally {
+          target.busy = false;
+          result?.close?.();
+        }
+      });
+    } catch (err) {
+      target.busy = false;
+      throw err;
+    }
   }
 
   function paintCutout(video, target, mask, mw, mh) {
-    if (flip === null) {
+    if (target.flip === null) {
       let mid = 0, midN = 0, top = 0, topN = 0;
       for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
         const v = mask[y * mw + x];
@@ -212,30 +254,33 @@ window.nookBooth = (() => {
       }
       const d = mid / midN - top / topN;
       if (Math.abs(d) < 0.25) return;
-      flip = d < 0;
+      target.flip = d < 0;
     }
 
-    if (maskCanvas.width !== mw || maskCanvas.height !== mh) {
-      maskCanvas.width = mw; maskCanvas.height = mh;
-      maskImage = maskCanvas.getContext("2d").createImageData(mw, mh);
+    const mc = target.maskCanvas;
+    if (mc.width !== mw || mc.height !== mh) {
+      mc.width = mw; mc.height = mh;
+      target.maskImage = mc.getContext("2d").createImageData(mw, mh);
     }
-    const d = maskImage.data;
+    const d = target.maskImage.data;
     for (let i = 0; i < mask.length; i++) {
-      let p = flip ? 1 - mask[i] : mask[i];
+      let p = target.flip ? 1 - mask[i] : mask[i];
       p = (p - 0.35) / 0.3;
       d[i * 4 + 3] = p <= 0 ? 0 : p >= 1 ? 255 : p * 255;
     }
-    maskCanvas.getContext("2d").putImageData(maskImage, 0, 0);
+    mc.getContext("2d").putImageData(target.maskImage, 0, 0);
 
     const vw = video.videoWidth, vh = video.videoHeight;
+    const scale = vw > 640 ? 640 / vw : 1;
+    const cw = Math.round(vw * scale), ch = Math.round(vh * scale);
     const c = target.canvas;
-    if (c.width !== vw || c.height !== vh) { c.width = vw; c.height = vh; }
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const g = c.getContext("2d");
     g.globalCompositeOperation = "source-over";
-    g.clearRect(0, 0, vw, vh);
-    g.drawImage(video, 0, 0, vw, vh);
+    g.clearRect(0, 0, cw, ch);
+    g.drawImage(video, 0, 0, cw, ch);
     g.globalCompositeOperation = "destination-in";
-    g.drawImage(maskCanvas, 0, 0, vw, vh);
+    g.drawImage(mc, 0, 0, cw, ch);
     g.globalCompositeOperation = "source-over";
     target.ready = true;
   }
@@ -283,18 +328,26 @@ window.nookBooth = (() => {
 
   function loop(t) {
     rafId = requestAnimationFrame(loop);
+    if (t - lastFrame < 33) return;
+    lastFrame = t;
+
     if (t - lastSeg >= segEvery) {
       lastSeg = t;
       const t0 = performance.now();
       try {
-        segment(localVideo, cut.local);
-        if (remoteVideo.srcObject && remoteVideo.readyState >= 2) segment(remoteVideo, cut.remote);
+        const remoteReady = remoteVideo && remoteVideo.srcObject && remoteVideo.readyState >= 2 && remoteVideo.videoWidth > 0;
+        if (segTurn === 0 || !remoteReady) {
+          segment(localVideo, cut.local);
+        } else {
+          segment(remoteVideo, cut.remote);
+        }
+        segTurn = 1 - segTurn;
         segErrors = 0;
       } catch (err) {
         console.warn("segmentation failed", err);
-        if (++segErrors === 3 && usingGpu) { segmenter = null; ensureSegmenter(true).catch(console.error); }
+        if (++segErrors === 3 && usingGpu) { ensureSegmenter(true).catch(console.error); }
       }
-      segEvery = Math.min(200, Math.max(50, (performance.now() - t0) * 2.5));
+      segEvery = Math.min(180, Math.max(45, (performance.now() - t0) * 2.2));
     }
     compose();
   }
@@ -328,6 +381,8 @@ window.nookBooth = (() => {
     pendingIce.length = 0;
     if (remoteVideo) remoteVideo.srcObject = null;
     cut.remote.ready = false;
+    cut.remote.flip = null;
+    cut.remote.busy = false;
   }
 
   function createPeer() {
@@ -433,10 +488,16 @@ window.nookBooth = (() => {
   async function leave() {
     leaving = true;
     stickers = []; selected = null; drag = null;
-    cancelAnimationFrame(rafId);
+    if (sendTimer) { clearTimeout(sendTimer); sendTimer = 0; }
+    cancelAnimationFrame(rafId); rafId = 0;
+    unbindPointer();
     closePeer();
     if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
     cut.local.ready = false;
+    cut.local.flip = null;
+    cut.local.busy = false;
+    cut.local.segmenter?.close?.(); cut.local.segmenter = null;
+    cut.remote.segmenter?.close?.(); cut.remote.segmenter = null;
     if (conn) { const c = conn; conn = null; try { await c.stop(); } catch {} }
   }
 

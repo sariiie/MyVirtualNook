@@ -217,8 +217,12 @@ window.photobooth = (() => {
       try {
         lastTs = Math.max(performance.now(), lastTs + 1);
         segmenter.segmentForVideo(soloVideo, lastTs, res => {
-          const m = res.confidenceMasks && res.confidenceMasks[0];
-          if (m) paintCutout(soloVideo, m.getAsFloat32Array(), m.width, m.height);
+          try {
+            const m = res && res.confidenceMasks && res.confidenceMasks[0];
+            if (m) paintCutout(soloVideo, m.getAsFloat32Array(), m.width, m.height);
+          } finally {
+            if (res && typeof res.close === "function") res.close();
+          }
         });
         segErrors = 0;
       } catch (err) {
