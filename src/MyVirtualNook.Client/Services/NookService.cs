@@ -242,6 +242,18 @@ public class NookService(HttpClient http, AuthService auth, LocalStore store)
         await store.SetAsync(CapsuleKey, list);
     }
 
+    public async Task SendStripEmailAsync(string toEmail, string? subject, string? message, string imageData, string? fileName = null)
+    {
+        var resp = await http.PostAsJsonAsync("api/nook/send-strip", new SendStripEmailRequest(toEmail, subject, message, imageData, fileName));
+        if (!resp.IsSuccessStatusCode)
+        {
+            var err = await resp.Content.ReadFromJsonAsync<ApiErrorMessage>();
+            throw new InvalidOperationException(err?.Message ?? $"Server returned {(int)resp.StatusCode}.");
+        }
+    }
+
+    private record ApiErrorMessage(string? Message);
+
     // ---------- Prompts ----------
 
     public async Task<List<PromptEntryDto>> GetPromptsAsync()

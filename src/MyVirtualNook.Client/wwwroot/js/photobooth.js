@@ -611,6 +611,12 @@ window.photobooth = (() => {
     }, 3000);
   }
 
+  function getStripDataUrl(mime = "image/png", quality = 0.92) {
+    redrawStrip();
+    if (!strip) return null;
+    return strip.toDataURL(mime, quality);
+  }
+
   function download(filename, mime, quality) {
     redrawStrip();
     if (!strip) return false;
@@ -654,7 +660,7 @@ window.photobooth = (() => {
     // Strip & border API
     reset, addShot, addLayeredShot, buildStrip, bindStripCanvas, unbindStripCanvas,
     addBorderSticker, borderStickerAction, clearBorderStickers,
-    download, share,
+    getStripDataUrl, download, share,
     // Solo studio API
     startSolo, stop, snap,
     setSoloBackground, setSoloFilter, toggleSoloMirror, getSoloMirror, isSegmenterReady,

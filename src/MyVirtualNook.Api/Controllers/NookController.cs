@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyVirtualNook.Api.Auth;
 using MyVirtualNook.Api.Data;
+using MyVirtualNook.Api.Services;
 using MyVirtualNook.Shared;
 
 namespace MyVirtualNook.Api.Controllers;
@@ -10,7 +11,7 @@ namespace MyVirtualNook.Api.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/nook")]
-public class NookController(NookDbContext db) : ControllerBase
+public class NookController(NookDbContext db, FutureMailSender mailSender) : ControllerBase
 {
     Guid UserId => User.GetUserId();
 
@@ -221,6 +222,28 @@ public class NookController(NookDbContext db) : ControllerBase
         db.Capsules.Remove(entity);
         await db.SaveChangesAsync();
         return NoContent();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("send-strip")]
+    public async Task<IActionResult> SendStripEmail([FromBody] SendStripEmailRequest req, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(req.ToEmail) || !req.ToEmail.Contains('@'))
+            return BadRequest(new { message = "Please enter a valid email address." });
+        if (string.IsNullOrWhiteSpace(req.ImageData))
+            return BadRequest(new { message = "Photo strip image is missing." });
+        if (!mailSender.IsConfigured)
+            return StatusCode(503, new { message = "Email delivery is not configured on the server yet." });
+
+        try
+        {
+            await mailSender.SendStripEmailAsync(req.ToEmail.Trim(), req.Subject, req.Message, req.ImageData, req.FileName, ct);
+            return Ok(new { message = "Photo strip sent!" });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Failed to send email: " + ex.Message });
+        }
     }
 
     // ---------- Prompts ----------

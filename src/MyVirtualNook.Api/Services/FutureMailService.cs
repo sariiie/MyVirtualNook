@@ -24,45 +24,83 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
 
     public async Task SendCapsuleAsync(CapsuleEntity capsule, CancellationToken ct = default)
     {
-        var cfg = options.Value;
         if (!IsConfigured)
         {
             logger.LogWarning("SMTP credentials are not configured; skipping capsule {Id}.", capsule.Id);
             return;
         }
 
+        var subject = string.IsNullOrWhiteSpace(capsule.Subject)
+            ? "A Future Mail letter from My Virtual Nook"
+            : capsule.Subject;
+        var body = $"""
+            Hello!
+
+            A Future Mail time capsule sealed on {capsule.CreatedAt:MMMM d, yyyy} has arrived for you:
+
+            ----------------------------------------
+            {capsule.Body}
+            ----------------------------------------
+
+            With warmth,
+            My Virtual Nook
+            """;
+
+        await SendEmailWithAttachmentAsync(capsule.ToEmail, subject, body, capsule.AttachmentName, capsule.AttachmentData, ct);
+    }
+
+    public async Task SendStripEmailAsync(string toEmail, string? subject, string? message, string imageData, string? fileName, CancellationToken ct = default)
+    {
+        var finalSubject = string.IsNullOrWhiteSpace(subject)
+            ? "Your photo strip from My Virtual Nook"
+            : subject.Trim();
+        var note = string.IsNullOrWhiteSpace(message)
+            ? "Here is your cozy photo strip from My Virtual Nook!"
+            : message.Trim();
+        var body = $"""
+            Hello!
+
+            {note}
+
+            Your photo strip is attached below.
+
+            With warmth,
+            My Virtual Nook
+            """;
+
+        var name = string.IsNullOrWhiteSpace(fileName) ? "my-virtual-nook-strip.png" : fileName.Trim();
+        await SendEmailWithAttachmentAsync(toEmail, finalSubject, body, name, imageData, ct);
+    }
+
+    private async Task SendEmailWithAttachmentAsync(
+        string toEmail,
+        string subject,
+        string body,
+        string? attachmentName,
+        string? attachmentData,
+        CancellationToken ct)
+    {
+        var cfg = options.Value;
         using var msg = new MailMessage
         {
             From = new MailAddress(cfg.Username, cfg.FromName),
-            Subject = string.IsNullOrWhiteSpace(capsule.Subject)
-                ? "A Future Mail letter from My Virtual Nook"
-                : capsule.Subject,
-            Body = $"""
-                Hello!
-
-                A Future Mail time capsule sealed on {capsule.CreatedAt:MMMM d, yyyy} has arrived for you:
-
-                ----------------------------------------
-                {capsule.Body}
-                ----------------------------------------
-
-                With warmth,
-                My Virtual Nook
-                """,
+            Subject = subject,
+            Body = body,
             IsBodyHtml = false,
         };
-        msg.To.Add(capsule.ToEmail);
+        msg.To.Add(toEmail);
 
         MemoryStream? attachmentStream = null;
-        if (!string.IsNullOrWhiteSpace(capsule.AttachmentName) &&
-            !string.IsNullOrWhiteSpace(capsule.AttachmentData))
+        if (!string.IsNullOrWhiteSpace(attachmentName) &&
+            !string.IsNullOrWhiteSpace(attachmentData))
         {
-            var base64 = capsule.AttachmentData;
+            var mediaType = ResolveAttachmentMediaType(attachmentName, attachmentData);
+            var base64 = attachmentData;
             var commaIdx = base64.IndexOf(',');
             if (commaIdx >= 0) base64 = base64[(commaIdx + 1)..];
             var bytes = Convert.FromBase64String(base64);
             attachmentStream = new MemoryStream(bytes);
-            msg.Attachments.Add(new Attachment(attachmentStream, capsule.AttachmentName, MediaTypeNames.Application.Pdf));
+            msg.Attachments.Add(new Attachment(attachmentStream, attachmentName, mediaType));
         }
 
         try
@@ -79,6 +117,20 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
         {
             attachmentStream?.Dispose();
         }
+    }
+
+    private static string ResolveAttachmentMediaType(string attachmentName, string attachmentData)
+    {
+        if (attachmentName.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+            attachmentData.StartsWith("data:image/png", StringComparison.OrdinalIgnoreCase))
+            return "image/png";
+
+        if (attachmentName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+            attachmentName.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+            attachmentData.StartsWith("data:image/jpeg", StringComparison.OrdinalIgnoreCase))
+            return MediaTypeNames.Image.Jpeg;
+
+        return MediaTypeNames.Application.Pdf;
     }
 }
 

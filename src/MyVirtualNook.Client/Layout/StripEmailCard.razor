@@ -1,0 +1,211 @@
+@inject IJSRuntime JS
+@inject NookService Nook
+
+<div class="paper paper-sky p-5 pt-7 space-y-3">
+  <span class="tape tape-sky"></span>
+  <button type="button" @onclick="() => open = !open"
+          class="flex w-full items-center justify-between text-left">
+    <div class="flex items-center gap-2">
+      <svg class="h-5 w-5 text-plum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+      <h2 class="font-hand text-2xl leading-none text-plum">Email this strip</h2>
+    </div>
+    <span class="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-plum">
+      @(open ? "Hide" : "Send / Future Mail")
+    </span>
+  </button>
+
+  @if (open)
+  {
+    <div class="space-y-3 pt-1">
+      <div class="flex gap-1.5 rounded-full bg-white/70 p-1 text-xs font-semibold">
+        <button type="button" @onclick="() => scheduleForFuture = false"
+                class="flex-1 rounded-full px-3 py-1.5 transition @(!scheduleForFuture ? "bg-plum text-white" : "text-plum/80 hover:bg-white")">
+          Send now
+        </button>
+        <button type="button" @onclick="() => scheduleForFuture = true"
+                class="flex-1 rounded-full px-3 py-1.5 transition @(scheduleForFuture ? "bg-plum text-white" : "text-plum/80 hover:bg-white")">
+          Future Mail
+        </button>
+      </div>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-plum">Send to (email)</span>
+        <input type="email" @bind="toEmail" @bind:event="oninput" placeholder="you@example.com or friend@example.com" autocomplete="email"
+               class="@($"{Ui.Input} mt-1 text-sm")" />
+      </label>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-plum">Subject (optional)</span>
+        <input @bind="subject" @bind:event="oninput" maxlength="120" placeholder="Our cozy photo strip"
+               class="@($"{Ui.Input} mt-1 text-sm")" />
+      </label>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-plum">Note (optional)</span>
+        <textarea @bind="message" @bind:event="oninput" rows="2" placeholder="Write a little memory to go with the photo..."
+                  class="@($"{Ui.Input} nook-scroll mt-1 text-sm resize-none")" style="resize:none"></textarea>
+      </label>
+
+      @if (scheduleForFuture)
+      {
+        <div class="space-y-2">
+          <p class="text-xs font-semibold text-plum">Deliver in</p>
+          <div class="flex flex-wrap gap-1.5">
+            @foreach (var y in YearOptions)
+            {
+              <button type="button" @onclick="() => SelectYears(y)"
+                      class="rounded-full bg-butter px-3 py-1 text-xs font-medium text-plum transition hover:brightness-95 @(!useCustomDate && y == years ? "ring-2 ring-plum font-semibold" : "")">
+                @(y == 1 ? "1 year" : $"{y} years")
+              </button>
+            }
+            <button type="button" @onclick="SelectCustomDate"
+                    class="rounded-full bg-butter px-3 py-1 text-xs font-medium text-plum transition hover:brightness-95 @(useCustomDate ? "ring-2 ring-plum font-semibold" : "")">
+              Custom date &amp; time
+            </button>
+          </div>
+
+          @if (useCustomDate)
+          {
+            <div class="rounded-2xl bg-white/70 p-3 ring-1 ring-lilac/40 space-y-2">
+              <input type="datetime-local" @bind="customDateTime" @bind:format="yyyy-MM-ddTHH:mm"
+                     class="@($"{Ui.Input} text-xs")" />
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-medium text-plum/60">Quick test:</span>
+                <button type="button" @onclick="() => SetQuickMinutes(1)" class="rounded-full bg-blush/70 px-2 py-0.5 text-[11px] font-semibold text-plum hover:bg-blush">In 1 min</button>
+                <button type="button" @onclick="() => SetQuickMinutes(5)" class="rounded-full bg-blush/70 px-2 py-0.5 text-[11px] font-semibold text-plum hover:bg-blush">In 5 mins</button>
+                <button type="button" @onclick="() => SetQuickMinutes(60)" class="rounded-full bg-sky/70 px-2 py-0.5 text-[11px] font-semibold text-plum hover:bg-sky">In 1 hour</button>
+              </div>
+            </div>
+          }
+
+          <p class="text-[11px] text-plum/75">
+            Scheduled arrival: <strong class="text-plum">@(useCustomDate ? DeliverAtLocal.ToString("MMM d, yyyy 'at' h:mm tt") : DeliverOn.ToString("MMM d, yyyy"))</strong>
+          </p>
+
+          @if (!Nook.IsAccountSynced)
+          {
+            <p class="rounded-xl bg-butter/70 px-3 py-2 text-[11px] text-plum">
+              Sign in to schedule Future Mail delivery to your inbox, or switch to <strong>Send now</strong> to email immediately.
+            </p>
+          }
+        </div>
+      }
+
+      @if (error is not null)
+      {
+        <p class="rounded-2xl bg-blush px-3 py-2 text-xs text-plum" role="alert">@error</p>
+      }
+      @if (status is not null)
+      {
+        <p class="rounded-2xl bg-mint px-3 py-2 text-xs text-plum" role="status">@status</p>
+      }
+
+      <button type="button" @onclick="Submit" disabled="@busy"
+              class="@($"{Ui.Primary} w-full text-sm")">
+        @(busy ? (scheduleForFuture ? "Scheduling..." : "Sending...") : (scheduleForFuture ? "Schedule Future Mail with strip" : "Send photo strip now"))
+      </button>
+    </div>
+  }
+</div>
+
+@code {
+    [Parameter] public string FileName { get; set; } = "my-virtual-nook-strip.png";
+
+    static readonly int[] YearOptions = [1, 5, 10];
+
+    bool open;
+    bool scheduleForFuture;
+    bool useCustomDate;
+    int years = 1;
+    DateTime customDateTime = DateTime.Now.AddHours(1);
+    string toEmail = "";
+    string subject = "";
+    string message = "";
+    bool busy;
+    string? error;
+    string? status;
+
+    DateOnly DeliverOn => useCustomDate
+        ? DateOnly.FromDateTime(customDateTime)
+        : DateOnly.FromDateTime(DateTime.Today.AddYears(years));
+
+    DateTime DeliverAtLocal => new(customDateTime.Year, customDateTime.Month, customDateTime.Day, customDateTime.Hour, customDateTime.Minute, 0, DateTimeKind.Local);
+
+    void SelectYears(int y)
+    {
+        years = y;
+        useCustomDate = false;
+    }
+
+    void SelectCustomDate()
+    {
+        useCustomDate = true;
+        if (customDateTime <= DateTime.Now)
+            customDateTime = DateTime.Now.AddMinutes(5);
+    }
+
+    void SetQuickMinutes(int mins)
+    {
+        useCustomDate = true;
+        customDateTime = DateTime.Now.AddMinutes(mins);
+    }
+
+    async Task Submit()
+    {
+        error = null;
+        status = null;
+
+        if (string.IsNullOrWhiteSpace(toEmail) || !toEmail.Contains('@'))
+        {
+            error = "Please enter a valid email address.";
+            return;
+        }
+
+        if (scheduleForFuture && useCustomDate && DeliverAtLocal <= DateTime.Now)
+        {
+            error = "Please pick a future date & time.";
+            return;
+        }
+
+        if (scheduleForFuture && !Nook.IsAccountSynced)
+        {
+            error = "Please sign in first to schedule Future Mail, or switch to 'Send now'.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var dataUrl = await JS.InvokeAsync<string?>("photobooth.getStripDataUrl", "image/png", 0.92);
+            if (string.IsNullOrWhiteSpace(dataUrl))
+            {
+                error = "Could not capture the photo strip image.";
+                return;
+            }
+
+            if (scheduleForFuture)
+            {
+                DateTime? deliverAtUtc = useCustomDate ? DeliverAtLocal.ToUniversalTime() : null;
+                var finalSubject = string.IsNullOrWhiteSpace(subject) ? "Our Future Mail photo strip" : subject.Trim();
+                var finalBody = string.IsNullOrWhiteSpace(message) ? "Here is a photo strip memory from My Virtual Nook!" : message.Trim();
+                await Nook.AddCapsuleAsync(DeliverOn, toEmail.Trim(), finalSubject, finalBody, FileName, dataUrl, deliverAtUtc);
+                status = useCustomDate
+                    ? $"Scheduled! Will be emailed to {toEmail.Trim()} on {DeliverAtLocal:MMM d, yyyy 'at' h:mm tt}."
+                    : $"Scheduled! Will be emailed to {toEmail.Trim()} on {DeliverOn:MMM d, yyyy}.";
+            }
+            else
+            {
+                await Nook.SendStripEmailAsync(toEmail.Trim(), subject, message, dataUrl, FileName);
+                status = $"Sent! Check {toEmail.Trim()} in a moment.";
+            }
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

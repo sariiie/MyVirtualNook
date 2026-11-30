@@ -25,3 +25,5 @@ public record CreateCapsuleRequest(DateOnly DeliverOn, string ToEmail, string Su
 public record PromptEntryDto(Guid Id, DateTime At, string Kind, string Prompt, string Response);
 
 public record CreatePromptRequest(string Kind, string Prompt, string Response);
+
+public record SendStripEmailRequest(string ToEmail, string? Subject, string? Message, string ImageData, string? FileName = null);
