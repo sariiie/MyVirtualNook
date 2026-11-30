@@ -82,7 +82,7 @@
                        Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)"
                        ActiveClass="ring-2 ring-plum/30 bg-white shadow font-semibold"
                        @onclick="CloseMobileMenu"
-                       class="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm font-medium text-plum/80 transition @item.Bg hover:bg-white">
+                       class="@($"flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm font-medium text-plum/80 transition {item.Bg} hover:bg-white")">
                 <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/70 shadow-xs">
                   <span class="h-4 w-4">@((MarkupString)item.Svg)</span>
                 </span>
