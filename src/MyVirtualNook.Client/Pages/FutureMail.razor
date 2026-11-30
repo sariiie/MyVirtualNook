@@ -37,7 +37,7 @@
 
     <label class="mt-4 block">
       <span class="text-sm font-medium">Your letter</span>
-      <textarea @bind="letter" @bind:event="oninput" rows="7" placeholder="Dear future me / dearest friend..." class="@($"{Ui.Input} nook-scroll mt-1")"></textarea>
+      <textarea @bind="letter" @bind:event="oninput" rows="7" placeholder="Dear future me / dearest friend..." class="@($"{Ui.Input} nook-scroll mt-1 resize-none")" style="resize:none"></textarea>
     </label>
 
     @* PDF Attachment Box *@
