@@ -34,10 +34,14 @@ builder.Services.AddResponseCompression(opts =>
         ["application/octet-stream", "application/wasm"]);
 });
 
-// The Blazor app runs on a different port (and, when testing on a phone, a different tunnel address),
-// so the browser needs permission to call this server. Dev-friendly setting: tighten it before deploying.
 builder.Services.AddCors(options => options.AddPolicy("nook", policy => policy
-    .SetIsOriginAllowed(_ => true)
+    .SetIsOriginAllowed(origin =>
+    {
+        var uri = new Uri(origin);
+        return uri.Host is "localhost" or "127.0.0.1"
+            || uri.Host.EndsWith(".railway.app")
+            || uri.Host.EndsWith(".netlify.app");
+    })
     .AllowAnyHeader()
     .AllowAnyMethod()
     .AllowCredentials()));
