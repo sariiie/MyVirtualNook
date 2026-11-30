@@ -291,12 +291,21 @@ window.nookBooth = (() => {
 
   // ---- Camera ----
   async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Camera is not available in this browser. If you're using an in-app browser (like Messenger), tap ••• and choose 'Open in browser' (Chrome or Safari).");
+    }
     const video = { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } };
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ video, audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      localStream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      } catch {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
     }
+    localVideo.setAttribute("playsinline", "");
+    localVideo.setAttribute("webkit-playsinline", "");
     localVideo.srcObject = localStream;
     await localVideo.play();
   }

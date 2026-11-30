@@ -49,11 +49,32 @@ window.photobooth = (() => {
     soloCtx = soloCanvas.getContext("2d");
     soloVideo = videoEl;
 
-    soloStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false
-    });
+    // Check camera API availability (often missing in HTTP or restricted in-app WebViews like Messenger)
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Camera is not available in this browser. If you're using an in-app browser (like Messenger), tap ••• and choose 'Open in browser' (Chrome or Safari).");
+    }
+
+    // Try facingMode: "user" first; fall back to any available camera
+    // (some in-app browsers on Android/iOS don't support facingMode)
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+    } catch (e1) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      } catch (e2) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+    }
+    soloStream = stream;
     soloVideo.setAttribute("playsinline", "");
+    soloVideo.setAttribute("webkit-playsinline", "");
     soloVideo.muted = true;
     soloVideo.srcObject = soloStream;
     await soloVideo.play();
