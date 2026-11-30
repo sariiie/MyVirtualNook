@@ -1,0 +1,37 @@
+name: Deploy Client to Netlify
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/MyVirtualNook.Client/**"
+      - "src/MyVirtualNook.Shared/**"
+      - ".github/workflows/deploy-netlify.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish Blazor Client
+        run: dotnet publish src/MyVirtualNook.Client/MyVirtualNook.Client.csproj -c Release -o publish
+
+      - name: Deploy to Netlify (myvirtualnook)
+        uses: nwtgck/actions-netlify@v3
+        with:
+          publish-dir: "./publish/wwwroot"
+          production-branch: main
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          deploy-message: "Deploy from GitHub Actions (${{ github.sha }})"
+          enable-pull-request-comment: false
+          enable-commit-comment: false
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
