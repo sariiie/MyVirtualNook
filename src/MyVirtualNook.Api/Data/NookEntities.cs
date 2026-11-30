@@ -118,6 +118,8 @@ public class CapsuleEntity
     public string? AttachmentName { get; set; }
 
     public string? AttachmentData { get; set; }
+
+    public DateTime? SentAt { get; set; }
 }
 
 public class PromptEntryEntity
