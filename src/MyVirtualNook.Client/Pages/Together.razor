@@ -1,5 +1,6 @@
 @page "/together"
 @inject IJSRuntime JS
+@inject HttpClient Http
 @implements IAsyncDisposable
 
 <PageTitle>Booth for two - My Virtual Nook</PageTitle>
@@ -586,6 +587,7 @@ else
         try
         {
             self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("nookBooth.setHubBase", Http.BaseAddress?.ToString() ?? "");
             var res = await JS.InvokeAsync<JoinResult>("nookBooth.join", room, self, canvasEl, localVideoEl, remoteVideoEl);
             if (res.Ok)
             {

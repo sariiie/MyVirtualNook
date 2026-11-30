@@ -39,13 +39,23 @@ window.nookBooth = (() => {
   function makeCut() { return { canvas: document.createElement("canvas"), ready: false }; }
 
   // ---- Server base ----
+  let configuredHubBase = "";
+  function setHubBase(url) {
+    if (url) configuredHubBase = String(url).replace(/\/$/, "");
+  }
+
   function hubBase() {
     const fromUrl = new URLSearchParams(location.search).get("hub");
     if (fromUrl) sessionStorage.setItem("nook.hub", fromUrl);
     const saved = sessionStorage.getItem("nook.hub");
     if (saved) return saved.replace(/\/$/, "");
+    if (configuredHubBase) return configuredHubBase;
     const local = ["localhost", "127.0.0.1"].includes(location.hostname);
-    if (!local) return location.origin;
+    if (!local) {
+      return location.hostname.endsWith(".railway.app")
+        ? location.origin
+        : "https://myvirtualnook-production.up.railway.app";
+    }
     return location.protocol === "https:" ? "https://localhost:7283" : "http://localhost:5279";
   }
 
@@ -431,6 +441,7 @@ window.nookBooth = (() => {
   }
 
   return {
+    setHubBase,
     join,
     leave,
     backgroundList: () => window.boothArt.backgroundList(false),
