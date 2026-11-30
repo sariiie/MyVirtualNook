@@ -72,6 +72,26 @@ public class FutureMailSender(IOptions<SmtpOptions> options, ILogger<FutureMailS
         await SendEmailWithAttachmentAsync(toEmail, finalSubject, body, name, imageData, ct);
     }
 
+    public async Task SendPasswordResetCodeAsync(string toEmail, string displayName, string code, CancellationToken ct = default)
+    {
+        var greeting = string.IsNullOrWhiteSpace(displayName) ? "Hello!" : $"Hi {displayName},";
+        var body = $"""
+            {greeting}
+
+            We received a request to reset your My Virtual Nook password.
+            Your 6-digit verification code is:
+
+            {code}
+
+            This code expires in 15 minutes. If you didn't request this, you can safely ignore this email.
+
+            With warmth,
+            My Virtual Nook
+            """;
+
+        await SendEmailWithAttachmentAsync(toEmail, "Your My Virtual Nook password reset code", body, null, null, ct);
+    }
+
     private async Task SendEmailWithAttachmentAsync(
         string toEmail,
         string subject,

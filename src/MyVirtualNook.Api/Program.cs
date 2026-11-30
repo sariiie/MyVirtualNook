@@ -67,6 +67,8 @@ using (var scope = app.Services.CreateScope())
     {
         // Add new columns to existing Supabase tables if they don't exist yet
         await db.Database.ExecuteSqlRawAsync(@"
+            ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""ResetCodeHash"" character varying(128);
+            ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""ResetCodeExpiresAt"" timestamp without time zone;
             ALTER TABLE ""Moods"" ADD COLUMN IF NOT EXISTS ""MediaUrl"" text;
             ALTER TABLE ""Moods"" ADD COLUMN IF NOT EXISTS ""MediaType"" character varying(16);
             ALTER TABLE ""Capsules"" ADD COLUMN IF NOT EXISTS ""AttachmentName"" character varying(200);

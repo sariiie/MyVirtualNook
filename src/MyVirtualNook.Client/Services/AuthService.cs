@@ -75,6 +75,42 @@ public class AuthService(HttpClient http, LocalStore store)
         }
     }
 
+    public async Task<AuthResult> ForgotPasswordAsync(string email)
+    {
+        try
+        {
+            var resp = await http.PostAsJsonAsync("api/auth/forgot-password", new ForgotPasswordRequest(email));
+            if (!resp.IsSuccessStatusCode)
+                return new AuthResult(false, await ReadErrorAsync(resp, "Could not send reset code."));
+            return new AuthResult(true);
+        }
+        catch
+        {
+            return new AuthResult(false, "Couldn't reach the Nook API server. Make sure the API is running.");
+        }
+    }
+
+    public async Task<AuthResult> ResetPasswordAsync(string email, string code, string newPassword)
+    {
+        try
+        {
+            var resp = await http.PostAsJsonAsync("api/auth/reset-password", new ResetPasswordRequest(email, code, newPassword));
+            if (!resp.IsSuccessStatusCode)
+                return new AuthResult(false, await ReadErrorAsync(resp, "Could not reset password."));
+
+            var data = await resp.Content.ReadFromJsonAsync<AuthResponse>(JsonOpts);
+            if (data is null)
+                return new AuthResult(false, "Unexpected response from server.");
+
+            await SetSessionAsync(data);
+            return new AuthResult(true);
+        }
+        catch
+        {
+            return new AuthResult(false, "Couldn't reach the Nook API server. Make sure the API is running.");
+        }
+    }
+
     public async Task<AuthResult> RegisterAsync(string displayName, string email, string password)
     {
         try

@@ -17,91 +17,185 @@
   </div>
 
   <h1 class="mt-4 font-hand text-4xl leading-none text-plum sm:text-5xl">
-    @(isRegister ? "Make your nook" : "Welcome back")
+    @(isForgot ? "Reset password" : isRegister ? "Make your nook" : "Welcome back")
   </h1>
   <p class="mt-1.5 text-sm text-plum/70">
-    @(isRegister
-      ? "Create an account to save your moods, plans, diary, and letters."
-      : "Sign in to load your saved moods, planner, diary, and letters.")
+    @(isForgot
+      ? (resetCodeSent
+          ? "Enter the 6-digit code we emailed you and choose a new password."
+          : "Enter your email and we'll send you a 6-digit reset code.")
+      : isRegister
+        ? "Create an account to save your moods, plans, diary, and letters."
+        : "Sign in to load your saved moods, planner, diary, and letters.")
   </p>
 
-  @* Mode switcher *@
-  <div class="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-lilac/25 p-1" role="tablist" aria-label="Account mode">
-    <button type="button" role="tab" aria-selected="@Ui.B(!isRegister)" @onclick="() => SwitchMode(false)"
-            class="rounded-xl py-2 text-sm font-semibold transition @(!isRegister ? "bg-white text-plum shadow-sm" : "text-plum/70 hover:text-plum")">
-      Sign in
-    </button>
-    <button type="button" role="tab" aria-selected="@Ui.B(isRegister)" @onclick="() => SwitchMode(true)"
-            class="rounded-xl py-2 text-sm font-semibold transition @(isRegister ? "bg-white text-plum shadow-sm" : "text-plum/70 hover:text-plum")">
-      Register
-    </button>
-  </div>
+  @if (!isForgot)
+  {
+    @* Mode switcher *@
+    <div class="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-lilac/25 p-1" role="tablist" aria-label="Account mode">
+      <button type="button" role="tab" aria-selected="@Ui.B(!isRegister)" @onclick="() => SwitchMode(false)"
+              class="rounded-xl py-2 text-sm font-semibold transition @(!isRegister ? "bg-white text-plum shadow-sm" : "text-plum/70 hover:text-plum")">
+        Sign in
+      </button>
+      <button type="button" role="tab" aria-selected="@Ui.B(isRegister)" @onclick="() => SwitchMode(true)"
+              class="rounded-xl py-2 text-sm font-semibold transition @(isRegister ? "bg-white text-plum shadow-sm" : "text-plum/70 hover:text-plum")">
+        Register
+      </button>
+    </div>
+  }
 
-  <form @onsubmit="Submit" @onsubmit:preventDefault class="mt-5 space-y-4">
-    @if (isRegister)
-    {
+  @if (isForgot)
+  {
+    <form @onsubmit="SubmitForgot" @onsubmit:preventDefault class="mt-5 space-y-4">
       <label class="block">
-        <span class="text-sm font-medium">Display name</span>
-        <input type="text" @bind="displayName" @bind:event="oninput" maxlength="60" autocomplete="name"
-               placeholder="What should we call you?"
+        <span class="text-sm font-medium">Email</span>
+        <input type="email" @bind="email" @bind:event="oninput" autocomplete="email"
+               placeholder="you@example.com" disabled="@resetCodeSent"
                class="@($"{Ui.Input} mt-1")" />
       </label>
-    }
 
-    <label class="block">
-      <span class="text-sm font-medium">Email</span>
-      <input type="email" @bind="email" @bind:event="oninput" autocomplete="email"
-             placeholder="you@example.com"
-             class="@($"{Ui.Input} mt-1")" />
-    </label>
+      @if (resetCodeSent)
+      {
+        <label class="block">
+          <span class="text-sm font-medium">6-digit reset code</span>
+          <input type="text" @bind="resetCode" @bind:event="oninput" maxlength="6" inputmode="numeric"
+                 placeholder="123456"
+                 class="@($"{Ui.Input} mt-1 tracking-widest")" />
+        </label>
 
-    <label class="block">
-      <span class="text-sm font-medium">Password</span>
-      <div class="relative mt-1">
-        <input type="@(showPassword ? "text" : "password")" @bind="password" @bind:event="oninput"
-               autocomplete="@(isRegister ? "new-password" : "current-password")"
-               placeholder="@(isRegister ? "At least 6 characters" : "Your password")"
-               class="@($"{Ui.Input} pr-16")" />
-        <button type="button" @onclick="() => showPassword = !showPassword"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-plum/70 hover:bg-lilac/25 hover:text-plum">
-          @(showPassword ? "Hide" : "Show")
+        <label class="block">
+          <span class="text-sm font-medium">New password</span>
+          <div class="relative mt-1">
+            <input type="@(showPassword ? "text" : "password")" @bind="password" @bind:event="oninput"
+                   autocomplete="new-password" placeholder="At least 6 characters"
+                   class="@($"{Ui.Input} pr-16")" />
+            <button type="button" @onclick="() => showPassword = !showPassword"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-plum/70 hover:bg-lilac/25 hover:text-plum">
+              @(showPassword ? "Hide" : "Show")
+            </button>
+          </div>
+        </label>
+
+        <label class="block">
+          <span class="text-sm font-medium">Confirm new password</span>
+          <input type="@(showPassword ? "text" : "password")" @bind="confirmPassword" @bind:event="oninput"
+                 autocomplete="new-password" placeholder="Type it again"
+                 class="@($"{Ui.Input} mt-1")" />
+        </label>
+      }
+
+      @if (info is not null)
+      {
+        <p class="rounded-2xl bg-mint px-4 py-3 text-sm text-plum" role="status">@info</p>
+      }
+      @if (error is not null)
+      {
+        <p class="rounded-2xl bg-blush px-4 py-3 text-sm text-plum" role="alert">@error</p>
+      }
+
+      <button type="submit" disabled="@busy" class="@($"{Ui.Primary} w-full")">
+        @(busy
+          ? (resetCodeSent ? "Resetting password..." : "Sending code...")
+          : (resetCodeSent ? "Reset password & sign in" : "Send reset code"))
+      </button>
+
+      <div class="flex items-center justify-between text-xs font-medium text-plum/70">
+        @if (resetCodeSent)
+        {
+          <button type="button" @onclick="ResendCode" disabled="@busy" class="hover:text-plum hover:underline">
+            Resend code
+          </button>
+        }
+        else
+        {
+          <span></span>
+        }
+        <button type="button" @onclick="ExitForgot" class="hover:text-plum hover:underline">
+          Back to sign in
         </button>
       </div>
-    </label>
+    </form>
+  }
+  else
+  {
+    <form @onsubmit="Submit" @onsubmit:preventDefault class="mt-5 space-y-4">
+      @if (isRegister)
+      {
+        <label class="block">
+          <span class="text-sm font-medium">Display name</span>
+          <input type="text" @bind="displayName" @bind:event="oninput" maxlength="60" autocomplete="name"
+                 placeholder="What should we call you?"
+                 class="@($"{Ui.Input} mt-1")" />
+        </label>
+      }
 
-    @if (isRegister)
-    {
       <label class="block">
-        <span class="text-sm font-medium">Confirm password</span>
-        <input type="@(showPassword ? "text" : "password")" @bind="confirmPassword" @bind:event="oninput"
-               autocomplete="new-password" placeholder="Type it again"
+        <span class="text-sm font-medium">Email</span>
+        <input type="email" @bind="email" @bind:event="oninput" autocomplete="email"
+               placeholder="you@example.com"
                class="@($"{Ui.Input} mt-1")" />
       </label>
-    }
 
-    @if (error is not null)
-    {
-      <p class="rounded-2xl bg-blush px-4 py-3 text-sm text-plum" role="alert">@error</p>
-    }
+      <label class="block">
+        <span class="text-sm font-medium">Password</span>
+        <div class="relative mt-1">
+          <input type="@(showPassword ? "text" : "password")" @bind="password" @bind:event="oninput"
+                 autocomplete="@(isRegister ? "new-password" : "current-password")"
+                 placeholder="@(isRegister ? "At least 6 characters" : "Your password")"
+                 class="@($"{Ui.Input} pr-16")" />
+          <button type="button" @onclick="() => showPassword = !showPassword"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-plum/70 hover:bg-lilac/25 hover:text-plum">
+            @(showPassword ? "Hide" : "Show")
+          </button>
+        </div>
+      </label>
 
-    <button type="submit" disabled="@busy"
-            class="@($"{Ui.Primary} w-full") @(isRegister ? "!bg-sky !shadow-sky/60" : "")">
-      @(busy
-        ? (isRegister ? "Creating your nook..." : "Signing in...")
-        : (isRegister ? "Create account" : "Sign in"))
-    </button>
-  </form>
+      @if (!isRegister)
+      {
+        <div class="-mt-2 flex justify-end">
+          <button type="button" @onclick="EnterForgot" class="text-xs font-medium text-plum/70 hover:text-plum hover:underline">
+            Forgot password?
+          </button>
+        </div>
+      }
+
+      @if (isRegister)
+      {
+        <label class="block">
+          <span class="text-sm font-medium">Confirm password</span>
+          <input type="@(showPassword ? "text" : "password")" @bind="confirmPassword" @bind:event="oninput"
+                 autocomplete="new-password" placeholder="Type it again"
+                 class="@($"{Ui.Input} mt-1")" />
+        </label>
+      }
+
+      @if (error is not null)
+      {
+        <p class="rounded-2xl bg-blush px-4 py-3 text-sm text-plum" role="alert">@error</p>
+      }
+
+      <button type="submit" disabled="@busy"
+              class="@($"{Ui.Primary} w-full") @(isRegister ? "!bg-sky !shadow-sky/60" : "")">
+        @(busy
+          ? (isRegister ? "Creating your nook..." : "Signing in...")
+          : (isRegister ? "Create account" : "Sign in"))
+      </button>
+    </form>
+  }
 </div>
 
 @code {
     bool isRegister;
+    bool isForgot;
+    bool resetCodeSent;
     bool busy;
     bool showPassword;
     string displayName = "";
     string email = "";
     string password = "";
     string confirmPassword = "";
-    string? error;
+    string resetCode = "";
+    string? error, info;
 
     protected override async Task OnInitializedAsync()
     {
@@ -122,8 +216,104 @@
     void SwitchMode(bool register)
     {
         isRegister = register;
+        isForgot = false;
+        resetCodeSent = false;
         error = null;
+        info = null;
         Nav.NavigateTo(register ? "register" : "login", replace: true);
+    }
+
+    void EnterForgot()
+    {
+        isForgot = true;
+        resetCodeSent = false;
+        resetCode = "";
+        password = "";
+        confirmPassword = "";
+        error = null;
+        info = null;
+    }
+
+    void ExitForgot()
+    {
+        isForgot = false;
+        resetCodeSent = false;
+        resetCode = "";
+        password = "";
+        confirmPassword = "";
+        error = null;
+        info = null;
+    }
+
+    async Task ResendCode()
+    {
+        resetCodeSent = false;
+        await SubmitForgot();
+    }
+
+    async Task SubmitForgot()
+    {
+        error = null;
+        info = null;
+
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+        {
+            error = "Enter your email address.";
+            return;
+        }
+
+        if (!resetCodeSent)
+        {
+            busy = true;
+            try
+            {
+                var res = await Auth.ForgotPasswordAsync(email.Trim());
+                if (!res.Ok)
+                {
+                    error = res.Error ?? "Could not send reset code.";
+                    return;
+                }
+                resetCodeSent = true;
+                info = $"If an account exists for {email.Trim()}, we sent a 6-digit code. Check your inbox (and spam)!";
+            }
+            finally
+            {
+                busy = false;
+            }
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(resetCode))
+        {
+            error = "Enter the 6-digit reset code from your email.";
+            return;
+        }
+        if (password.Length < 6)
+        {
+            error = "Use at least 6 characters for your new password.";
+            return;
+        }
+        if (password != confirmPassword)
+        {
+            error = "Passwords do not match.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var res = await Auth.ResetPasswordAsync(email.Trim(), resetCode.Trim(), password);
+            if (!res.Ok)
+            {
+                error = res.Error ?? "Could not reset password.";
+                return;
+            }
+            Nav.NavigateTo("");
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     async Task Submit()

@@ -20,6 +20,11 @@ public class NookUser
     [MaxLength(128)]
     public string? DiaryLockHash { get; set; }
 
+    [MaxLength(128)]
+    public string? ResetCodeHash { get; set; }
+
+    public DateTime? ResetCodeExpiresAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<UserSession> Sessions { get; set; } = [];

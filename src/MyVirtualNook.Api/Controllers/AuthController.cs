@@ -1,17 +1,19 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyVirtualNook.Api.Auth;
 using MyVirtualNook.Api.Data;
+using MyVirtualNook.Api.Services;
 using MyVirtualNook.Shared;
 
 namespace MyVirtualNook.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(NookDbContext db, IPasswordHasher<NookUser> hasher) : ControllerBase
+public class AuthController(NookDbContext db, IPasswordHasher<NookUser> hasher, FutureMailSender mailSender) : ControllerBase
 {
     static readonly EmailAddressAttribute EmailValidator = new();
 
@@ -77,6 +79,71 @@ public class AuthController(NookDbContext db, IPasswordHasher<NookUser> hasher) 
             .ToListAsync();
         if (expired.Count > 0)
             db.Sessions.RemoveRange(expired);
+
+        var token = await CreateSessionAsync(user);
+        await db.SaveChangesAsync();
+
+        return Ok(new AuthResponse(token, ToDto(user)));
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken ct)
+    {
+        var email = (request.Email ?? "").Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(email) || !EmailValidator.IsValid(email))
+            return BadRequest(new { message = "Please enter a valid email address." });
+
+        if (!mailSender.IsConfigured)
+            return StatusCode(503, new { message = "Email delivery is not configured on the server yet." });
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+        if (user is not null)
+        {
+            var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            user.ResetCodeHash = TokenHelper.HashToken(code);
+            user.ResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(15);
+            await db.SaveChangesAsync(ct);
+
+            try
+            {
+                await mailSender.SendPasswordResetCodeAsync(user.Email, user.DisplayName, code, ct);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Failed to send reset email: " + ex.Message });
+            }
+        }
+
+        return Ok(new { message = "If an account exists for that email, we sent a 6-digit reset code." });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<ActionResult<AuthResponse>> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        var email = (request.Email ?? "").Trim().ToLowerInvariant();
+        var code = (request.Code ?? "").Trim();
+        var newPassword = request.NewPassword ?? "";
+
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code))
+            return BadRequest(new { message = "Email and reset code are required." });
+
+        if (newPassword.Length < 6)
+            return BadRequest(new { message = "Password must be at least 6 characters." });
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var codeHash = TokenHelper.HashToken(code);
+        if (user is null ||
+            string.IsNullOrEmpty(user.ResetCodeHash) ||
+            user.ResetCodeExpiresAt is null ||
+            user.ResetCodeExpiresAt <= DateTime.UtcNow ||
+            user.ResetCodeHash != codeHash)
+        {
+            return BadRequest(new { message = "That reset code is invalid or expired." });
+        }
+
+        user.PasswordHash = hasher.HashPassword(user, newPassword);
+        user.ResetCodeHash = null;
+        user.ResetCodeExpiresAt = null;
 
         var token = await CreateSessionAsync(user);
         await db.SaveChangesAsync();
