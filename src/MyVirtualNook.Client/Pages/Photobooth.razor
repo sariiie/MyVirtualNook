@@ -29,10 +29,10 @@
       <p class="mt-4 rounded-2xl bg-blush px-4 py-3 text-plum shadow-sm" role="alert">@error</p>
     }
 
-    <div class="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_390px] items-start">
+    <div class="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_390px] items-start">
 
       @* ---------- Left: The Studio Camera / Photo Stage ---------- *@
-      <section class="space-y-6">
+      <section class="min-w-0 space-y-6">
         <div class="relative rounded-[2.5rem] border-[10px] border-lilac bg-white shadow-xl shadow-lilac/50 overflow-hidden aspect-[4/3]">
           @* Hidden raw video feed; rendered through canvas for live filters, backgrounds, and stickers *@
           <video @ref="videoEl" playsinline autoplay muted class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"></video>
@@ -48,6 +48,10 @@
                 <p class="mt-3 text-2xl font-hand text-plum">Your cozy solo photo studio</p>
                 <p class="mt-1 text-sm text-plum/70">Turn on your camera to try live filters, backgrounds &amp; stickers!</p>
                 <button type="button" @onclick="StartCamera" class="@($"{Ui.Primary} mt-5")">Turn on camera</button>
+                @if (error is not null)
+                {
+                  <p class="mt-3 rounded-xl bg-white/90 px-3 py-2 text-xs text-plum shadow-xs" role="alert">@error</p>
+                }
               </div>
             </div>
           }
@@ -192,14 +196,14 @@
       </section>
 
       @* ---------- Right: Interactive Strip Slot & Post-Capture Border Editor ---------- *@
-      <aside class="space-y-6">
+      <aside class="min-w-0 space-y-6">
         <div class="relative rounded-3xl bg-lilac p-4 min-h-[460px] shadow-sm overflow-hidden">
           <div class="h-3 rounded-full bg-plum/80"></div>
           <div class="mt-4 flex justify-center">
             @if (hasStrip)
             {
               <div class="relative w-full max-w-[340px]">
-                <canvas @ref="stripCanvasEl" class="w-full rounded-2xl shadow-xl motion-safe:animate-drop"></canvas>
+                <canvas @ref="stripCanvasEl" class="block h-auto w-full rounded-2xl shadow-xl motion-safe:animate-drop"></canvas>
                 <p class="mt-2 text-center text-[11px] text-plum/75">
                   Tip: Drag stickers directly onto the borders to customize your strip.
                 </p>

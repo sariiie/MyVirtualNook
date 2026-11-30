@@ -44,10 +44,10 @@
 }
 else
 {
-  <div class="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
+  <div class="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
 
     @* ---------- Left: the photo and its controls ---------- *@
-    <section>
+    <section class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
         <span class="rounded-full bg-butter px-4 py-1 text-lg font-semibold tracking-widest" aria-label="Booth code">@room</span>
         <button type="button" @onclick="Invite" class="@Ui.Secondary">@(copied ? "Link copied" : "Invite a friend")</button>
@@ -238,14 +238,14 @@ else
     </section>
 
     @* ---------- Right: Interactive strip slot & post-capture editor ---------- *@
-    <aside class="space-y-6">
+    <aside class="min-w-0 space-y-6">
         <div class="relative min-h-[460px] rounded-3xl bg-lilac px-4 pb-6 pt-4 shadow-sm overflow-hidden">
           <div class="h-3 rounded-full bg-plum/80"></div>
           <div class="mt-4 flex justify-center">
             @if (hasStrip)
             {
               <div class="relative w-full max-w-[340px]">
-                <canvas @ref="stripCanvasEl" class="w-full rounded-2xl shadow-xl motion-safe:animate-drop"></canvas>
+                <canvas @ref="stripCanvasEl" class="block h-auto w-full rounded-2xl shadow-xl motion-safe:animate-drop"></canvas>
                 <p class="mt-2 text-center text-[11px] text-plum/75">
                   Tip: Drag stickers directly onto the borders to customize your strip.
                 </p>
