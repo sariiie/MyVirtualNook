@@ -7,6 +7,8 @@ window.nookBooth = (() => {
   const ICE_SERVERS = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun.relay.metered.ca:80" },
+    { urls: "turn:free.expressturn.com:3478", username: "000000002111458717", credential: "3ajgepRsrYdBRJcAoj8orK4LzeQ=" },
+    { urls: "turn:free.expressturn.com:3478?transport=tcp", username: "000000002111458717", credential: "3ajgepRsrYdBRJcAoj8orK4LzeQ=" },
     { urls: "turn:global.relay.metered.ca:80", username: "0e92cf74ea74a9afee72162b", credential: "cwih849eggfr/Dcx" },
     { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "0e92cf74ea74a9afee72162b", credential: "cwih849eggfr/Dcx" },
     { urls: "turn:global.relay.metered.ca:443", username: "0e92cf74ea74a9afee72162b", credential: "cwih849eggfr/Dcx" },
