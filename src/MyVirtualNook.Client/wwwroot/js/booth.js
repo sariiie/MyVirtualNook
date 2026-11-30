@@ -404,8 +404,23 @@ window.nookBooth = (() => {
       }
     };
     pc.onconnectionstatechange = () => {
+      if (pc && pc.connectionState === "connected") capVideoBitrate(pc);
       dotnet.invokeMethodAsync("OnConnection", pc ? pc.connectionState : "closed");
     };
+  }
+
+  async function capVideoBitrate(peer) {
+    try {
+      for (const sender of peer.getSenders()) {
+        if (sender.track && sender.track.kind === "video") {
+          const params = sender.getParameters();
+          if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+          params.encodings[0].maxBitrate = 450_000;
+          params.encodings[0].maxFramerate = 24;
+          await sender.setParameters(params);
+        }
+      }
+    } catch {}
   }
 
   async function flushIce() {
@@ -474,7 +489,7 @@ window.nookBooth = (() => {
     applyBg(bgId);
 
     await startCamera();
-    await ensureSegmenter();
+    try { await ensureSegmenter(); } catch (err) { console.warn("segmenter init skipped:", err); }
     await connectHub();
 
     const res = await conn.invoke("Join", code);
