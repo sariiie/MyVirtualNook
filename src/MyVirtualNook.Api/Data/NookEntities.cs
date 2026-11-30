@@ -105,6 +105,7 @@ public class CapsuleEntity
 
     public DateTime CreatedAt { get; set; }
     public DateOnly DeliverOn { get; set; }
+    public DateTime? DeliverAt { get; set; }
 
     [MaxLength(256)]
     public string ToEmail { get; set; } = "";

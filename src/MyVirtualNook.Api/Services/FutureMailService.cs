@@ -104,7 +104,7 @@ public class FutureMailDeliveryWorker(
                 logger.LogError(ex, "Error while delivering due Future Mail capsules.");
             }
 
-            await Task.Delay(TimeSpan.FromHours(1), stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
         }
     }
 
@@ -112,10 +112,11 @@ public class FutureMailDeliveryWorker(
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NookDbContext>();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var nowUtc = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(nowUtc);
 
         var due = await db.Capsules
-            .Where(c => c.SentAt == null && c.DeliverOn <= today)
+            .Where(c => c.SentAt == null && ((c.DeliverAt != null && c.DeliverAt <= nowUtc) || (c.DeliverAt == null && c.DeliverOn <= today)))
             .ToListAsync(ct);
 
         foreach (var capsule in due)

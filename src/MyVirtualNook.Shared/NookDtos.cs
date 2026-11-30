@@ -18,9 +18,9 @@ public record DiaryLockDto(string Salt, string Hash);
 
 public record SetDiaryLockRequest(string Salt, string Hash);
 
-public record CapsuleDto(Guid Id, DateTime CreatedAt, DateOnly DeliverOn, string ToEmail, string Subject, string Body, string? AttachmentName = null, string? AttachmentData = null);
+public record CapsuleDto(Guid Id, DateTime CreatedAt, DateOnly DeliverOn, string ToEmail, string Subject, string Body, string? AttachmentName = null, string? AttachmentData = null, DateTime? DeliverAt = null, DateTime? SentAt = null);
 
-public record CreateCapsuleRequest(DateOnly DeliverOn, string ToEmail, string Subject, string Body, string? AttachmentName = null, string? AttachmentData = null);
+public record CreateCapsuleRequest(DateOnly DeliverOn, string ToEmail, string Subject, string Body, string? AttachmentName = null, string? AttachmentData = null, DateTime? DeliverAt = null);
 
 public record PromptEntryDto(Guid Id, DateTime At, string Kind, string Prompt, string Response);
 

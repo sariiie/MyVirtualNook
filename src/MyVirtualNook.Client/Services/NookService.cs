@@ -211,18 +211,18 @@ public class NookService(HttpClient http, AuthService auth, LocalStore store)
         return await store.GetAsync(CapsuleKey, new List<CapsuleDto>());
     }
 
-    public async Task<CapsuleDto> AddCapsuleAsync(DateOnly deliverOn, string toEmail, string subject, string body, string? attachmentName = null, string? attachmentData = null)
+    public async Task<CapsuleDto> AddCapsuleAsync(DateOnly deliverOn, string toEmail, string subject, string body, string? attachmentName = null, string? attachmentData = null, DateTime? deliverAt = null)
     {
         await auth.EnsureInitializedAsync();
         if (auth.IsAuthenticated)
         {
-            var resp = await http.PostAsJsonAsync("api/nook/mail", new CreateCapsuleRequest(deliverOn, toEmail, subject, body, attachmentName, attachmentData));
+            var resp = await http.PostAsJsonAsync("api/nook/mail", new CreateCapsuleRequest(deliverOn, toEmail, subject, body, attachmentName, attachmentData, deliverAt));
             resp.EnsureSuccessStatusCode();
             return (await resp.Content.ReadFromJsonAsync<CapsuleDto>())!;
         }
 
         var list = await store.GetAsync(CapsuleKey, new List<CapsuleDto>());
-        var item = new CapsuleDto(Guid.NewGuid(), DateTime.Now, deliverOn, toEmail.Trim(), subject.Trim(), body.Trim(), attachmentName, attachmentData);
+        var item = new CapsuleDto(Guid.NewGuid(), DateTime.Now, deliverOn, toEmail.Trim(), subject.Trim(), body.Trim(), attachmentName, attachmentData, deliverAt);
         list.Add(item);
         await store.SetAsync(CapsuleKey, list);
         return item;

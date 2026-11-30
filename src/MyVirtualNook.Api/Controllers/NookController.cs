@@ -184,8 +184,8 @@ public class NookController(NookDbContext db) : ControllerBase
     public async Task<ActionResult<List<CapsuleDto>>> GetCapsules() =>
         await db.Capsules.AsNoTracking()
             .Where(c => c.UserId == UserId)
-            .OrderBy(c => c.DeliverOn)
-            .Select(c => new CapsuleDto(c.Id, c.CreatedAt, c.DeliverOn, c.ToEmail, c.Subject, c.Body, c.AttachmentName, c.AttachmentData))
+            .OrderBy(c => c.DeliverAt ?? c.DeliverOn.ToDateTime(TimeOnly.MinValue))
+            .Select(c => new CapsuleDto(c.Id, c.CreatedAt, c.DeliverOn, c.ToEmail, c.Subject, c.Body, c.AttachmentName, c.AttachmentData, c.DeliverAt, c.SentAt))
             .ToListAsync();
 
     [HttpPost("mail")]
@@ -194,12 +194,14 @@ public class NookController(NookDbContext db) : ControllerBase
         if (string.IsNullOrWhiteSpace(req.ToEmail) || string.IsNullOrWhiteSpace(req.Body))
             return BadRequest(new { message = "Recipient email and letter body are required." });
 
+        var deliverAtUtc = req.DeliverAt?.ToUniversalTime();
         var entity = new CapsuleEntity
         {
             Id = Guid.NewGuid(),
             UserId = UserId,
             CreatedAt = DateTime.Now,
             DeliverOn = req.DeliverOn,
+            DeliverAt = deliverAtUtc,
             ToEmail = req.ToEmail.Trim(),
             Subject = (req.Subject ?? "").Trim(),
             Body = req.Body.Trim(),
@@ -208,7 +210,7 @@ public class NookController(NookDbContext db) : ControllerBase
         };
         db.Capsules.Add(entity);
         await db.SaveChangesAsync();
-        return Ok(new CapsuleDto(entity.Id, entity.CreatedAt, entity.DeliverOn, entity.ToEmail, entity.Subject, entity.Body, entity.AttachmentName, entity.AttachmentData));
+        return Ok(new CapsuleDto(entity.Id, entity.CreatedAt, entity.DeliverOn, entity.ToEmail, entity.Subject, entity.Body, entity.AttachmentName, entity.AttachmentData, entity.DeliverAt, entity.SentAt));
     }
 
     [HttpDelete("mail/{id:guid}")]
