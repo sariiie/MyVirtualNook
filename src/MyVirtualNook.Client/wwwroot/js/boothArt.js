@@ -388,6 +388,96 @@ window.boothArt = (() => {
     return bgCache[id];
   }
 
+  // Detect iOS WebKit (Safari, CriOS, FxiOS, in-app WebViews) or browsers without CanvasRenderingContext2D.filter
+  const _usePixelFilter = (() => {
+    const ua = navigator.userAgent;
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isIOS) return true;
+    try {
+      const tc = document.createElement("canvas").getContext("2d");
+      if (!("filter" in tc)) return true;
+      tc.filter = "brightness(1.0)";
+      return tc.filter === "none" || tc.filter === "";
+    } catch { return true; }
+  })();
+
+  // Pixel-based fallback filter for iOS Safari (applies brightness, contrast, saturate, sepia, grayscale, hue-rotate)
+  function applyPixelFilter(ctx, w, h, params) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const br = params.brightness ?? 1;
+    const co = params.contrast ?? 1;
+    const sa = params.saturate ?? 1;
+    const se = params.sepia ?? 0;
+    const gs = params.grayscale ?? 0;
+    const hr = (params.hueRotate ?? 0) * Math.PI / 180;
+
+    const cosH = Math.cos(hr), sinH = Math.sin(hr);
+
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+
+      // brightness
+      r *= br; g *= br; b *= br;
+
+      // contrast
+      r = (r - 128) * co + 128;
+      g = (g - 128) * co + 128;
+      b = (b - 128) * co + 128;
+
+      // sepia
+      if (se > 0) {
+        const sr = r * 0.393 + g * 0.769 + b * 0.189;
+        const sg = r * 0.349 + g * 0.686 + b * 0.168;
+        const sb = r * 0.272 + g * 0.534 + b * 0.131;
+        r = r + (sr - r) * se;
+        g = g + (sg - g) * se;
+        b = b + (sb - b) * se;
+      }
+
+      // grayscale
+      if (gs > 0) {
+        const gray = r * 0.2126 + g * 0.7152 + b * 0.0722;
+        r = r + (gray - r) * gs;
+        g = g + (gray - g) * gs;
+        b = b + (gray - b) * gs;
+      }
+
+      // saturate
+      if (sa !== 1) {
+        const gray = r * 0.2126 + g * 0.7152 + b * 0.0722;
+        r = gray + (r - gray) * sa;
+        g = gray + (g - gray) * sa;
+        b = gray + (b - gray) * sa;
+      }
+
+      // hue-rotate
+      if (hr !== 0) {
+        const rr = r, gg = g, bb = b;
+        r = rr * (0.213 + 0.787*cosH - 0.213*sinH) + gg * (0.715 - 0.715*cosH - 0.715*sinH) + bb * (0.072 - 0.072*cosH + 0.928*sinH);
+        g = rr * (0.213 - 0.213*cosH + 0.143*sinH) + gg * (0.715 + 0.285*cosH + 0.140*sinH) + bb * (0.072 - 0.072*cosH - 0.283*sinH);
+        b = rr * (0.213 - 0.213*cosH - 0.787*sinH) + gg * (0.715 - 0.715*cosH + 0.715*sinH) + bb * (0.072 + 0.928*cosH + 0.072*sinH);
+      }
+
+      d[i]   = Math.max(0, Math.min(255, r));
+      d[i+1] = Math.max(0, Math.min(255, g));
+      d[i+2] = Math.max(0, Math.min(255, b));
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  // Parse CSS filter params for the pixel fallback
+  const FILTER_PARAMS = {
+    peach:   { brightness: 1.06, saturate: 1.18, sepia: 0.14, hueRotate: -8 },
+    cotton:  { brightness: 1.07, contrast: 0.95, saturate: 1.12, hueRotate: 8 },
+    kawaii:  { brightness: 1.1, contrast: 0.96, saturate: 1.22 },
+    vintage: { contrast: 0.92, brightness: 1.03, sepia: 0.35, saturate: 0.88 },
+    golden:  { brightness: 1.06, saturate: 1.26, sepia: 0.24, hueRotate: -10 },
+    bw:      { grayscale: 1, contrast: 1.14, brightness: 1.04 },
+    disco:   { hueRotate: 145, saturate: 2.4, contrast: 1.22 },
+  };
+
   // ---- Cute Aesthetic & Funny Warp Filters ----
   const FILTERS = [
     { id: "normal",   name: "Natural",      category: "cute" },
@@ -549,29 +639,50 @@ window.boothArt = (() => {
     })[filterId];
 
     if (cssFilter) {
-      const sc = getScratch(w, h);
-      const sg = sc.getContext("2d");
-      sg.clearRect(0, 0, w, h);
-      sg.drawImage(ctx.canvas, 0, 0);
-      ctx.save();
-      ctx.clearRect(0, 0, w, h);
-      ctx.filter = cssFilter;
-      ctx.drawImage(sc, 0, 0);
-      ctx.filter = "none";
+      // iOS WebKit does not support ctx.filter – use pixel manipulation fallback
+      if (_usePixelFilter) {
+        const params = FILTER_PARAMS[filterId];
+        if (params) applyPixelFilter(ctx, w, h, params);
 
-      // Soft tint wash clipped to existing pixels (respects transparent cutouts)
-      const tint = ({
-        peach:   "rgba(255, 195, 165, 0.14)",
-        cotton:  "rgba(224, 187, 228, 0.16)",
-        kawaii:  "rgba(255, 182, 208, 0.16)",
-        golden:  "rgba(255, 224, 120, 0.14)",
-      })[filterId];
-      if (tint) {
-        ctx.globalCompositeOperation = "source-atop";
-        ctx.fillStyle = tint;
-        ctx.fillRect(0, 0, w, h);
+        // Soft tint wash clipped to existing pixels (respects transparent cutouts)
+        const tint = ({
+          peach:   "rgba(255, 195, 165, 0.14)",
+          cotton:  "rgba(224, 187, 228, 0.16)",
+          kawaii:  "rgba(255, 182, 208, 0.16)",
+          golden:  "rgba(255, 224, 120, 0.14)",
+        })[filterId];
+        if (tint) {
+          ctx.save();
+          ctx.globalCompositeOperation = "source-atop";
+          ctx.fillStyle = tint;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+      } else {
+        const sc = getScratch(w, h);
+        const sg = sc.getContext("2d");
+        sg.clearRect(0, 0, w, h);
+        sg.drawImage(ctx.canvas, 0, 0);
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+        ctx.filter = cssFilter;
+        ctx.drawImage(sc, 0, 0);
+        ctx.filter = "none";
+
+        // Soft tint wash clipped to existing pixels (respects transparent cutouts)
+        const tint = ({
+          peach:   "rgba(255, 195, 165, 0.14)",
+          cotton:  "rgba(224, 187, 228, 0.16)",
+          kawaii:  "rgba(255, 182, 208, 0.16)",
+          golden:  "rgba(255, 224, 120, 0.14)",
+        })[filterId];
+        if (tint) {
+          ctx.globalCompositeOperation = "source-atop";
+          ctx.fillStyle = tint;
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 
