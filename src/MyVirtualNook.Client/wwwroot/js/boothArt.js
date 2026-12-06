@@ -327,6 +327,56 @@ window.boothArt = (() => {
       c.stroke();
       c.restore();
     } },
+    cherry: { name: "Cherries", draw: c => {
+      c.save();
+      c.lineCap = "round"; c.lineJoin = "round";
+      const stem = new Path2D("M-18 4 C-14 -18 -2 -30 4 -38 C10 -26 20 -16 20 6");
+      c.lineWidth = 10; c.strokeStyle = "#ffffff"; c.stroke(stem);
+      c.lineWidth = 4; c.strokeStyle = "#6BBF70"; c.stroke(stem);
+      const leaf = new Path2D("M4 -38 C16 -48 34 -44 36 -30 C24 -22 10 -26 4 -38 Z");
+      outlined(c, leaf, "#7BD88F");
+      const c1 = new Path2D(); c1.arc(-20, 18, 20, 0, TAU);
+      const c2 = new Path2D(); c2.arc(20, 20, 20, 0, TAU);
+      outlined(c, c1, "#E83F6F"); outlined(c, c2, "#D6285A");
+      c.fillStyle = "rgba(255,255,255,.75)";
+      c.beginPath(); c.ellipse(-26, 11, 5, 3, -0.5, 0, TAU); c.ellipse(14, 13, 5, 3, -0.5, 0, TAU); c.fill();
+      c.restore();
+    } },
+    camera: { name: "Pink Cam", draw: c => {
+      const body = new Path2D();
+      body.roundRect(-42, -26, 84, 58, 18);
+      outlined(c, body, "#FFD6E5");
+      c.fillStyle = "#FFF5F9"; c.beginPath(); c.arc(0, 4, 20, 0, TAU); c.fill();
+      c.strokeStyle = "#FF8FAB"; c.lineWidth = 3; c.stroke();
+      c.fillStyle = "#5D4B6E"; c.beginPath(); c.arc(0, 4, 10, 0, TAU); c.fill();
+      dot(c, -3, 1, 3, "#ffffff");
+      c.fillStyle = "#FF6F9F";
+      c.beginPath(); c.moveTo(20, -24); c.lineTo(6, -34); c.lineTo(6, -14); c.closePath();
+      c.moveTo(20, -24); c.lineTo(34, -34); c.lineTo(34, -14); c.closePath(); c.fill();
+      dot(c, 20, -24, 4.5, "#FF9EC4");
+    } },
+    gem: { name: "Sparkle Gem", draw: c => {
+      const p = new Path2D("M-26 -30 L26 -30 L44 -4 L0 42 L-44 -4 Z");
+      outlined(c, p, "#9CE2FF");
+      c.fillStyle = "rgba(255,255,255,.55)";
+      c.beginPath(); c.moveTo(-26, -30); c.lineTo(0, -4); c.lineTo(-44, -4); c.closePath(); c.fill();
+      c.fillStyle = "rgba(255,158,210,.5)";
+      c.beginPath(); c.moveTo(26, -30); c.lineTo(44, -4); c.lineTo(0, 42); c.closePath(); c.fill();
+      c.strokeStyle = "#ffffff"; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(-44, -4); c.lineTo(44, -4); c.moveTo(-26, -30); c.lineTo(-14, -4); c.lineTo(0, 42); c.moveTo(26, -30); c.lineTo(14, -4); c.lineTo(0, 42); c.stroke();
+    } },
+    plush: { name: "Plushie", draw: c => {
+      const p = new Path2D();
+      p.moveTo(36, 8); p.arc(0, 8, 36, 0, TAU);
+      p.moveTo(-18, -14); p.arc(-22, -26, 14, 0, TAU);
+      p.moveTo(18, -14); p.arc(22, -26, 14, 0, TAU);
+      outlined(c, p, "#FFF4E6");
+      dot(c, -22, -26, 7, "#FFD1DC"); dot(c, 22, -26, 7, "#FFD1DC");
+      dot(c, -13, 4, 4, "#4A3B5C"); dot(c, 13, 4, 4, "#4A3B5C");
+      c.fillStyle = "#FF9EC4"; c.beginPath(); c.ellipse(-22, 13, 7, 4.5, 0, 0, TAU); c.ellipse(22, 13, 7, 4.5, 0, 0, TAU); c.fill();
+      c.fillStyle = "#FFD1DC"; c.beginPath(); c.ellipse(0, 14, 11, 8, 0, 0, TAU); c.fill();
+      dot(c, 0, 11, 3.5, "#6E4A5C");
+    } },
   };
 
   function drawSticker(c, s) {
@@ -690,6 +740,9 @@ window.boothArt = (() => {
   const BORDER_PATTERNS = [
     { id: "solid",    name: "Solid" },
     { id: "film",     name: "35mm Film Reel" },
+    { id: "coquette", name: "Pink Gingham" },
+    { id: "cherry",   name: "Cherry Lace" },
+    { id: "denim",    name: "Denim Y2K" },
     { id: "dots",     name: "Polka dots" },
     { id: "stripes",  name: "Candy stripes" },
     { id: "gingham",  name: "Gingham" },
@@ -700,12 +753,69 @@ window.boothArt = (() => {
     { id: "none",     name: "Clean" },
     { id: "sparkles", name: "Sparkles" },
     { id: "hearts",   name: "Hearts & Bows" },
+    { id: "coquette", name: "Bows & Plush" },
+    { id: "y2k",      name: "Y2K Gems" },
     { id: "kawaii",   name: "Kitty Party" },
     { id: "starry",   name: "Moon & Stars" },
     { id: "berry",    name: "Berry Sweet" },
   ];
 
   function drawBorderPattern(ctx, w, h, bgHex, patternId) {
+    if (patternId === "coquette") {
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, w, h);
+      const tint = (bgHex && bgHex !== "#FFFFFF" && bgHex !== "#4A3B5C") ? bgHex : "#F7B6C8";
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = tint;
+      const cell = 34;
+      for (let x = 0; x < w; x += cell * 2) ctx.fillRect(x, 0, cell, h);
+      for (let y = 0; y < h; y += cell * 2) ctx.fillRect(0, y, w, cell);
+      ctx.restore();
+      return;
+    }
+
+    if (patternId === "cherry") {
+      ctx.fillStyle = "#FFF3F6";
+      ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 198, 214, 0.45)";
+      for (let x = 14; x < w; x += 28) ctx.fillRect(x, 0, 8, h);
+      // Soft scalloped lace border along top & bottom
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      for (let x = 0; x <= w; x += 26) {
+        ctx.beginPath(); ctx.arc(x, 10, 14, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (patternId === "denim") {
+      // Rich indigo denim base + diagonal twill + subtle grain + white dashed stitching
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, "#376094"); g.addColorStop(0.5, "#2C507E"); g.addColorStop(1, "#3A649A");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = 2;
+      for (let i = -h; i < w + h; i += 8) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - h * 0.4, h); ctx.stroke();
+      }
+      const r = rng(77);
+      for (let i = 0; i < 450; i++) {
+        ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.05)" : "rgba(10,20,45,0.09)";
+        ctx.fillRect(r() * w, r() * h, 2, 2);
+      }
+      // White dashed denim seam stitching along outer edges
+      ctx.strokeStyle = "rgba(255,255,255,0.75)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 8]);
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.restore();
+      return;
+    }
+
     if (patternId === "film") {
       // 1. Authentic deep 35mm film base
       ctx.fillStyle = (bgHex === "#FFFFFF" || !bgHex) ? "#16141D" : bgHex;
@@ -809,6 +919,8 @@ window.boothArt = (() => {
     const sets = {
       sparkles: ["sparkle", "star", "sparkle", "star"],
       hearts:   ["heart", "bow", "heart", "bow"],
+      coquette: ["camera", "bow", "flower", "plush"],
+      y2k:      ["gem", "sparkle", "heart", "star"],
       kawaii:   ["kitty", "flower", "cloud", "heart"],
       starry:   ["moon", "star", "sparkle", "cloud"],
       berry:    ["strawberry", "flower", "heart", "bow"],
@@ -829,11 +941,123 @@ window.boothArt = (() => {
     }
   }
 
+  // Built-in scrapbook & themed frame accents for coquette, cherry, and denim strip styles
+  function drawThemeStripAccents(ctx, w, h, pad, shotH, gap, shotsCount, patternId) {
+    if (patternId === "coquette") {
+      // Gap 1: flower + pink star
+      if (shotsCount >= 2) {
+        const g1 = pad + shotH + gap / 2;
+        drawSticker(ctx, { kind: "flower", x: pad + 42, y: g1, size: 56, rot: -12 });
+        drawSticker(ctx, { kind: "star", x: w - pad - 44, y: g1, size: 48, rot: 14 });
+      }
+      // Gap 2: pink camera + satin bow
+      if (shotsCount >= 3) {
+        const g2 = pad + 2 * shotH + gap + gap / 2;
+        drawSticker(ctx, { kind: "camera", x: pad + 56, y: g2, size: 64, rot: -6 });
+        drawSticker(ctx, { kind: "bow", x: w - pad - 54, y: g2, size: 58, rot: 10 });
+      }
+      // Gap 3: sparkle + heart
+      if (shotsCount >= 4) {
+        const g3 = pad + 3 * shotH + 2 * gap + gap / 2;
+        drawSticker(ctx, { kind: "heart", x: pad + 44, y: g3, size: 46, rot: -10 });
+        drawSticker(ctx, { kind: "sparkle", x: w - pad - 42, y: g3, size: 48, rot: 8 });
+      }
+      // Footer plushies
+      drawSticker(ctx, { kind: "plush", x: pad + 48, y: h - 54, size: 64, rot: -8 });
+      drawSticker(ctx, { kind: "kitty", x: w - pad - 48, y: h - 54, size: 60, rot: 8 });
+      return;
+    }
+
+    if (patternId === "cherry") {
+      // Top & gap cherries + sparkles
+      drawSticker(ctx, { kind: "sparkle", x: w - pad - 22, y: pad + 8, size: 48, rot: 10 });
+      drawSticker(ctx, { kind: "bow", x: pad + 22, y: pad + 8, size: 46, rot: -14 });
+      for (let i = 0; i < shotsCount - 1; i++) {
+        const gy = pad + (i + 1) * shotH + i * gap + gap / 2;
+        drawSticker(ctx, { kind: i % 2 === 0 ? "cherry" : "sparkle", x: pad + 26, y: gy, size: 48, rot: -10 });
+        drawSticker(ctx, { kind: i % 2 === 0 ? "bow" : "cherry", x: w - pad - 26, y: gy, size: 46, rot: 10 });
+      }
+      // Cute peeking eyes + blossoms in the bottom footer
+      const fy = h - 46;
+      ctx.save();
+      [-1, 1].forEach(side => {
+        const ex = w / 2 + side * 66;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath(); ctx.ellipse(ex, fy + 16, 28, 22, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#3D232A";
+        ctx.beginPath(); ctx.arc(ex - side * 4, fy + 16, 15, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath(); ctx.arc(ex - side * 8, fy + 10, 5, 0, TAU); ctx.fill();
+        ctx.fillStyle = "rgba(255, 130, 160, 0.45)";
+        ctx.beginPath(); ctx.ellipse(ex + side * 24, fy + 30, 14, 7, 0, 0, TAU); ctx.fill();
+      });
+      ctx.restore();
+      drawSticker(ctx, { kind: "flower", x: pad + 42, y: h - 44, size: 54, rot: -12 });
+      drawSticker(ctx, { kind: "flower", x: w - pad - 42, y: h - 44, size: 54, rot: 12 });
+      return;
+    }
+
+    if (patternId === "denim") {
+      // Top corner sparkle + heart
+      drawSticker(ctx, { kind: "sparkle", x: w - pad - 18, y: pad + 8, size: 56, rot: 10 });
+      drawSticker(ctx, { kind: "gem", x: pad + 18, y: pad + 12, size: 44, rot: -12 });
+
+      // Pink gingham washi-tape X's & faceted gems on the sides/gaps
+      const drawTapeX = (tx, ty) => {
+        ctx.save();
+        ctx.translate(tx, ty);
+        [-0.55, 0.55].forEach(ang => {
+          ctx.save(); ctx.rotate(ang);
+          ctx.fillStyle = "#FFC8DC";
+          ctx.fillRect(-26, -6, 52, 12);
+          ctx.fillStyle = "rgba(255, 120, 165, 0.45)";
+          for (let sx = -24; sx < 24; sx += 10) ctx.fillRect(sx, -6, 5, 12);
+          ctx.restore();
+        });
+        ctx.restore();
+      };
+
+      const drawNumTag = (tx, ty, txt) => {
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate(-0.08);
+        ctx.fillStyle = "#FFF07C";
+        ctx.shadowColor = "rgba(0,0,0,0.28)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+        ctx.fillRect(-16, -12, 32, 24);
+        ctx.shadowColor = "transparent";
+        ctx.fillStyle = "#1B2750";
+        ctx.font = '700 15px Fredoka, sans-serif';
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(txt, 0, 1);
+        ctx.restore();
+      };
+
+      if (shotsCount >= 2) {
+        const g1 = pad + shotH + gap / 2;
+        drawSticker(ctx, { kind: "gem", x: pad + 32, y: g1 - 6, size: 42, rot: -15 });
+        drawSticker(ctx, { kind: "star", x: w - pad - 24, y: g1, size: 52, rot: 12 });
+      }
+      if (shotsCount >= 3) {
+        const g2 = pad + 2 * shotH + gap + gap / 2;
+        drawSticker(ctx, { kind: "heart", x: pad + 38, y: g2, size: 56, rot: -12 });
+        drawNumTag(w - pad - 18, g2 - 14, "01");
+      }
+      if (shotsCount >= 4) {
+        const g3 = pad + 3 * shotH + 2 * gap + gap / 2;
+        drawTapeX(pad + 26, g3);
+        drawNumTag(w - pad - 18, g3 + 4, "09");
+        drawSticker(ctx, { kind: "gem", x: w - pad - 76, y: g3, size: 38, rot: 14 });
+      }
+      drawSticker(ctx, { kind: "heart", x: w - pad - 34, y: h - 54, size: 54, rot: 14 });
+      drawSticker(ctx, { kind: "sparkle", x: pad + 34, y: h - 54, size: 48, rot: -10 });
+    }
+  }
+
   return {
     W, H,
     BG_NAMES, BACKGROUNDS, getBgCanvas, backgroundList,
     STICKERS, drawSticker, stickerList,
     FILTERS, applyFilter,
-    BORDER_PATTERNS, BORDER_PRESETS, drawBorderPattern, drawPresetBorderStickers,
+    BORDER_PATTERNS, BORDER_PRESETS, drawBorderPattern, drawPresetBorderStickers, drawThemeStripAccents,
   };
 })();

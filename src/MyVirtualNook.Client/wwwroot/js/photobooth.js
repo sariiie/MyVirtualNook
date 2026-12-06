@@ -396,10 +396,14 @@ window.photobooth = (() => {
     const ctx = targetCanvas.getContext("2d");
 
     // 1. Frame color & pattern (film mode gets wider padding for sprockets)
-    const isFilm = stripConfig.borderPattern === "film";
+    const pat = stripConfig.borderPattern;
+    const isFilm = pat === "film";
+    const isCoquette = pat === "coquette";
+    const isCherry = pat === "cherry";
+    const isDenim = pat === "denim";
     const framePad = isFilm ? 54 : PAD;
 
-    window.boothArt.drawBorderPattern(ctx, w, h, stripConfig.frameHex, stripConfig.borderPattern);
+    window.boothArt.drawBorderPattern(ctx, w, h, stripConfig.frameHex, pat);
 
     // 2. Compose & draw each of the 4 shots
     const comp = getShotComposer();
@@ -423,20 +427,73 @@ window.photobooth = (() => {
       const x = framePad, y = (isFilm ? 50 : PAD) + i * (shotH + shotGap);
 
       ctx.save();
-      // Film gets sharp corners; pastel gets rounded
-      if (isFilm) {
-        ctx.beginPath(); ctx.rect(x, y, shotW, shotH); ctx.clip();
+      if (isDenim && i === 1) {
+        // Tilted postage-stamp middle frame for Y2K Denim Scrapbook
+        const cx = x + shotW / 2, cy = y + shotH / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.042);
+        // Navy scalloped stamp mat behind the tilted photo
+        ctx.fillStyle = "#172E54";
+        ctx.fillRect(-shotW / 2 - 14, -shotH / 2 - 14, shotW + 28, shotH + 28);
+        ctx.fillStyle = "#2F5485";
+        for (let sx = -shotW / 2 - 14; sx <= shotW / 2 + 14; sx += 16) {
+          ctx.beginPath(); ctx.arc(sx, -shotH / 2 - 14, 5, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(sx, shotH / 2 + 14, 5, 0, TAU); ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.rect(-shotW / 2, -shotH / 2, shotW, shotH);
+        ctx.clip();
+        ctx.drawImage(comp, 0, 0, SCENE_W, SCENE_H, -shotW / 2, -shotH / 2, shotW, shotH);
+        ctx.restore();
       } else {
-        roundedPath(ctx, x, y, shotW, shotH, 28); ctx.clip();
+        if (isFilm) {
+          ctx.beginPath(); ctx.rect(x, y, shotW, shotH); ctx.clip();
+        } else if (isDenim) {
+          roundedPath(ctx, x, y, shotW, shotH, 8); ctx.clip();
+        } else if (isCoquette) {
+          roundedPath(ctx, x, y, shotW, shotH, 10); ctx.clip();
+        } else if (isCherry) {
+          roundedPath(ctx, x, y, shotW, shotH, 46); ctx.clip();
+        } else {
+          roundedPath(ctx, x, y, shotW, shotH, 28); ctx.clip();
+        }
+        ctx.drawImage(comp, 0, 0, SCENE_W, SCENE_H, x, y, shotW, shotH);
+        ctx.restore();
       }
-      ctx.drawImage(comp, 0, 0, SCENE_W, SCENE_H, x, y, shotW, shotH);
-      ctx.restore();
 
       if (isFilm) {
         // Sharp film-negative border: dark edge + amber highlight
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(255, 196, 100, 0.6)";
         ctx.strokeRect(x, y, shotW, shotH);
+      } else if (isDenim) {
+        if (i !== 1) {
+          ctx.save();
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = "#172E54";
+          roundedPath(ctx, x, y, shotW, shotH, 8);
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = "rgba(255,255,255,0.6)";
+          roundedPath(ctx, x - 2, y - 2, shotW + 4, shotH + 4, 8);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (isCoquette) {
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "#ffffff";
+        roundedPath(ctx, x, y, shotW, shotH, 10);
+        ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(232, 145, 175, 0.7)";
+        roundedPath(ctx, x + 2, y + 2, shotW - 4, shotH - 4, 8);
+        ctx.stroke();
+      } else if (isCherry) {
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = "#D9385A";
+        roundedPath(ctx, x, y, shotW, shotH, 46);
+        ctx.stroke();
       } else {
         ctx.lineWidth = 8;
         ctx.strokeStyle = "#ffffff";
@@ -445,17 +502,21 @@ window.photobooth = (() => {
       }
     });
 
-    // 3. Preset border stickers
+    // 3. Built-in theme accents + optional preset border stickers
+    if (window.boothArt.drawThemeStripAccents) {
+      window.boothArt.drawThemeStripAccents(ctx, w, h, framePad, SHOT_H, GAP, n, pat);
+    }
     window.boothArt.drawPresetBorderStickers(ctx, w, h, PAD, SHOT_H, GAP, n, stripConfig.borderPreset);
 
     // 4. Footer
     const fy = h - FOOTER;
-    ctx.fillStyle = stripConfig.darkText ? "#FFFDF8" : "#4A3B5C";
+    const useLightText = stripConfig.darkText || isDenim || isFilm;
+    ctx.fillStyle = useLightText ? "#FFFDF8" : "#4A3B5C";
     ctx.textAlign = "center";
     ctx.font = '600 46px Fredoka, "Trebuchet MS", sans-serif';
-    ctx.fillText("my virtual nook", w / 2, fy + 66);
+    ctx.fillText("my virtual nook", w / 2, fy + (isCherry ? 52 : 66));
     ctx.font = '400 28px Fredoka, "Trebuchet MS", sans-serif';
-    ctx.fillText(stripConfig.dateText || "", w / 2, fy + 110);
+    ctx.fillText(stripConfig.dateText || "", w / 2, fy + (isCherry ? 88 : 110));
 
     // 5. Custom interactive border stickers (on top so you can place them anywhere!)
     borderStickers.forEach(s => window.boothArt.drawSticker(ctx, s));
