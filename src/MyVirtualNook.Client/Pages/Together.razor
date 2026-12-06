@@ -79,6 +79,11 @@ else
       <div class="relative mt-4 aspect-[4/3] select-none overflow-hidden rounded-[2.5rem] border-[10px] border-lilac bg-white shadow-xl shadow-lilac/60">
         <canvas @ref="canvasEl" class="h-full w-full"></canvas>
 
+        @if (stage == Stage.InBooth)
+        {
+          <PoseGuideOverlay PackId="@posePack" PoseIndex="@poseIndex" />
+        }
+
         @* The two camera feeds are hidden. They are drawn onto the canvas after the backgrounds are removed. *@
         <video @ref="localVideoEl" playsinline autoplay muted class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"></video>
         <video @ref="remoteVideoEl" playsinline autoplay class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"></video>
@@ -128,7 +133,10 @@ else
         </div>
         
       </div>
-      
+
+      <div class="mt-3">
+        <PoseGuideBar @bind-PackId="posePack" @bind-PoseIndex="poseIndex" Disabled="@(counting || stage == Stage.Joining)" />
+      </div>
 
       @* Live Styling Tabs: Placed directly beneath the camera stage *@
       <div class="paper paper-lilac p-5 pt-8 mt-6">
@@ -518,6 +526,9 @@ else
     {
         new("solid",    "Solid"),
         new("film",     "35mm Film Reel"),
+        new("coquette", "Pink Gingham"),
+        new("cherry",   "Cherry Lace"),
+        new("denim",    "Denim Y2K"),
         new("dots",     "Polka dots"),
         new("stripes",  "Candy stripes"),
         new("gingham",  "Gingham"),
@@ -529,6 +540,8 @@ else
         new("none",     "Clean"),
         new("sparkles", "Sparkles"),
         new("hearts",   "Hearts & Bows"),
+        new("coquette", "Bows & Plush"),
+        new("y2k",      "Y2K Gems"),
         new("kawaii",   "Kitty Party"),
         new("starry",   "Moon & Stars"),
         new("berry",    "Berry Sweet"),
@@ -547,6 +560,8 @@ else
     string frameHex = "#FFD1DC";
     string borderPattern = "solid";
     string borderPreset = "none";
+    string posePack = "off";
+    int poseIndex;
     string room = "", joinCode = "", bgId = "cotton", filterId = "normal", connection = "", inviteUrl = "";
     string postShootBg = "cotton", postShootFilter = "normal";
     string? error;
@@ -684,6 +699,7 @@ else
             await JS.InvokeVoidAsync("photobooth.reset");
             for (var shot = 0; shot < ShotsPerStrip; shot++)
             {
+                poseIndex = shot;
                 for (var c = 3; c >= 1; c--)
                 {
                     count = c;

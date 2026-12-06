@@ -1,0 +1,38 @@
+<div class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-white/75 px-3 py-2 text-xs border border-plum/10">
+  <span class="font-semibold text-plum/80 mr-1">Pose guide (optional):</span>
+  @foreach (var p in PoseGuideCatalog.Packs)
+  {
+    <button type="button" @onclick="() => SelectPack(p.Id)" disabled="@Disabled"
+            class="rounded-full px-2.5 py-1 font-medium transition @(PackId == p.Id ? "bg-plum text-white shadow-xs" : "bg-white text-plum/80 hover:bg-blush/40") disabled:opacity-50">
+      @p.Name
+    </button>
+  }
+  @if (PackId != "off")
+  {
+    <button type="button" @onclick="NextPose" disabled="@Disabled" title="Preview next pose"
+            class="ml-auto rounded-full bg-lilac/60 px-2.5 py-1 font-semibold text-plum hover:bg-lilac transition disabled:opacity-50">
+      Next pose →
+    </button>
+  }
+</div>
+
+@code {
+    [Parameter] public string PackId { get; set; } = "off";
+    [Parameter] public EventCallback<string> PackIdChanged { get; set; }
+    [Parameter] public int PoseIndex { get; set; }
+    [Parameter] public EventCallback<int> PoseIndexChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    async Task SelectPack(string id)
+    {
+        await PackIdChanged.InvokeAsync(id);
+        await PoseIndexChanged.InvokeAsync(0);
+    }
+
+    async Task NextPose()
+    {
+        var pack = PoseGuideCatalog.GetPack(PackId);
+        if (pack.Poses.Length == 0) return;
+        await PoseIndexChanged.InvokeAsync((PoseIndex + 1) % pack.Poses.Length);
+    }
+}

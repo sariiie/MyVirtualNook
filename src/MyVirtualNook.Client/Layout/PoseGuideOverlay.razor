@@ -1,0 +1,28 @@
+@if (PackId != "off")
+{
+  var pack = PoseGuideCatalog.GetPack(PackId);
+  if (pack.Poses.Length > 0)
+  {
+    var idx = Math.Clamp(PoseIndex, 0, pack.Poses.Length - 1);
+    var pose = pack.Poses[idx];
+    <div class="pointer-events-none absolute left-3 top-3 z-10 max-w-[260px] sm:max-w-[300px]">
+      <div class="flex items-center gap-2.5 rounded-2xl border-2 border-white/90 bg-white/88 px-3 py-2 shadow-md backdrop-blur-xs">
+        <div class="shrink-0 rounded-xl bg-blush/50 p-1">
+          @((MarkupString)pose.Svg)
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="rounded-full bg-plum px-2 py-0.5 text-[10px] font-semibold text-white">Pose @(idx + 1)/@pack.Poses.Length</span>
+            <span class="truncate text-xs font-bold text-plum">@pose.Title</span>
+          </div>
+          <p class="mt-0.5 text-[11px] leading-tight text-plum/80">@pose.Hint</p>
+        </div>
+      </div>
+    </div>
+  }
+}
+
+@code {
+    [Parameter] public string PackId { get; set; } = "off";
+    [Parameter] public int PoseIndex { get; set; }
+}
