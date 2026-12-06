@@ -193,10 +193,115 @@
             }
           </div>
         }
+
+        @* Post-capture editor: customize background, frame pattern, and border stickers! *@
+        @if (hasStrip)
+        {
+          <div class="paper paper-blush p-5 pt-8 space-y-5">
+            <span class="tape tape-blush"></span>
+            <div class="flex items-center justify-between border-b border-plum/10 pb-2">
+              <h2 class="font-hand text-3xl leading-none">Strip Border &amp; Look</h2>
+              <span class="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-plum">Post-shoot</span>
+            </div>
+
+            @* Frame Color *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-2">Border Color</p>
+              <div class="flex items-center gap-2" role="radiogroup" aria-label="Strip color">
+                @foreach (var f in Frames)
+                {
+                  <button type="button" role="radio" aria-checked="@Ui.B(f.Hex == frameHex)" aria-label="@f.Name"
+                          @onclick="() => SetFrameColor(f.Hex)"
+                          style="background-color:@f.Hex"
+                          class="h-8 w-8 rounded-full border-4 transition @(f.Hex == frameHex ? "border-plum scale-110" : "border-white hover:scale-105")"></button>
+                }
+              </div>
+            </div>
+
+            @* Border Pattern *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Border Pattern</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var p in Patterns)
+                {
+                  <button type="button" @onclick="() => SetBorderPattern(p.Id)"
+                          class="rounded-xl px-2.5 py-1 text-xs font-medium transition @(borderPattern == p.Id ? "bg-plum text-white" : "bg-white/80 text-plum hover:bg-white")">
+                    @p.Name
+                  </button>
+                }
+              </div>
+            </div>
+
+            @* Border Preset Stickers *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Border Preset Stickers</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var bp in BorderPresets)
+                {
+                  <button type="button" @onclick="() => SetBorderPreset(bp.Id)"
+                          class="rounded-xl px-2.5 py-1 text-xs font-medium transition @(borderPreset == bp.Id ? "bg-plum text-white shadow-xs" : "bg-white/80 text-plum hover:bg-white border border-plum/10")">
+                    @bp.Name
+                  </button>
+                }
+              </div>
+            </div>
+
+            @* Interactive Stickers for Borders *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Add Custom Border Sticker</p>
+              <p class="text-[11px] text-plum/70 mb-2">Tap one to drop it onto your strip border, then drag anywhere!</p>
+              <div class="grid grid-cols-7 sm:grid-cols-9 gap-1.5">
+                @foreach (var s in stickerPics)
+                {
+                  <button type="button" @onclick="() => AddBorderSticker(s.Id)" title="@($"Add {s.Name} to border")"
+                          class="rounded-lg bg-white/80 p-1 transition hover:scale-110 hover:bg-white shadow-2xs">
+                    <img src="@s.Src" alt="@s.Name" class="block aspect-square w-full" />
+                  </button>
+                }
+              </div>
+              <div class="mt-2.5 flex flex-wrap gap-1.5 text-xs">
+                <button type="button" @onclick='() => BorderStickerAction("bigger")' class="@Ui.Secondary py-1 text-xs">Bigger</button>
+                <button type="button" @onclick='() => BorderStickerAction("smaller")' class="@Ui.Secondary py-1 text-xs">Smaller</button>
+                <button type="button" @onclick='() => BorderStickerAction("rotate")' class="@Ui.Secondary py-1 text-xs">Rotate</button>
+                <button type="button" @onclick='() => BorderStickerAction("delete")' class="@Ui.Secondary py-1 text-xs">Remove</button>
+                <button type="button" @onclick='() => BorderStickerAction("clear")' class="@Ui.Ghost text-xs">Clear</button>
+              </div>
+            </div>
+
+            @* Change Background after photo is taken *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Swap Photo Background</p>
+              <div class="flex gap-2 overflow-x-auto pb-1 nook-scroll-x">
+                @foreach (var b in backdrops)
+                {
+                  <button type="button" @onclick="() => SetPostShootBackground(b.Id)" title="@b.Name"
+                          class="shrink-0 w-16 overflow-hidden rounded-lg border-2 transition @(selectedBg == b.Id ? "border-plum ring-2 ring-plum" : "border-white")">
+                    <img src="@b.Src" alt="@b.Name" class="block aspect-[4/3] w-full object-cover" />
+                  </button>
+                }
+              </div>
+            </div>
+
+            @* Change Filter after photo is taken *@
+            <div>
+              <p class="text-xs font-semibold text-plum mb-1.5">Swap Filter on Strip</p>
+              <div class="flex flex-wrap gap-1.5">
+                @foreach (var f in Filters)
+                {
+                  <button type="button" @onclick="() => SetPostShootFilter(f.Id)"
+                          class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition border shadow-xs @(selectedFilter == f.Id ? "bg-plum text-white shadow-xs scale-105" : $"{f.ColorClass}")">
+                    <span>@((MarkupString)f.Svg)</span>
+                    <span>@f.Name</span>
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
       </section>
 
-      @* ---------- Right: Interactive Strip Slot & Post-Capture Border Editor ---------- *@
-      <aside class="min-w-0 space-y-6">
+      @* ---------- Right: Interactive Strip Slot & Email ---------- *@
+      <aside class="min-w-0 space-y-6 xl:sticky xl:top-6">
         <div class="relative rounded-3xl bg-lilac p-4 min-h-[460px] shadow-sm overflow-hidden">
           <div class="h-3 rounded-full bg-plum/80"></div>
           <div class="mt-4 flex justify-center">
@@ -256,111 +361,9 @@
           </div>
         }
 
-        @* Post-capture editor: customize background, frame pattern, and border stickers! *@
         @if (hasStrip)
         {
           <StripEmailCard FileName="photobooth-strip.png" />
-
-          <div class="paper paper-blush p-5 pt-8 space-y-5">
-            <span class="tape tape-blush"></span>
-            <div class="flex items-center justify-between border-b border-plum/10 pb-2">
-              <h2 class="font-hand text-3xl leading-none">Strip Border &amp; Look</h2>
-              <span class="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-plum">Post-shoot</span>
-            </div>
-
-            @* Frame Color *@
-            <div>
-              <p class="text-xs font-semibold text-plum mb-2">Border Color</p>
-              <div class="flex items-center gap-2" role="radiogroup" aria-label="Strip color">
-                @foreach (var f in Frames)
-                {
-                  <button type="button" role="radio" aria-checked="@Ui.B(f.Hex == frameHex)" aria-label="@f.Name"
-                          @onclick="() => SetFrameColor(f.Hex)"
-                          style="background-color:@f.Hex"
-                          class="h-8 w-8 rounded-full border-4 transition @(f.Hex == frameHex ? "border-plum scale-110" : "border-white hover:scale-105")"></button>
-                }
-              </div>
-            </div>
-
-            @* Border Pattern *@
-            <div>
-              <p class="text-xs font-semibold text-plum mb-1.5">Border Pattern</p>
-              <div class="flex flex-wrap gap-1.5">
-                @foreach (var p in Patterns)
-                {
-                  <button type="button" @onclick="() => SetBorderPattern(p.Id)"
-                          class="rounded-xl px-2.5 py-1 text-xs font-medium transition @(borderPattern == p.Id ? "bg-plum text-white" : "bg-white/80 text-plum hover:bg-white")">
-                    @p.Name
-                  </button>
-                }
-              </div>
-            </div>
-
-            @* Border Preset Stickers *@
-            <div>
-              <p class="text-xs font-semibold text-plum mb-1.5">Border Preset Stickers</p>
-              <div class="flex flex-wrap gap-1.5">
-                @foreach (var bp in BorderPresets)
-                {
-                  <button type="button" @onclick="() => SetBorderPreset(bp.Id)"
-                          class="rounded-xl px-2.5 py-1 text-xs font-medium transition @(borderPreset == bp.Id ? "bg-plum text-white shadow-xs" : "bg-white/80 text-plum hover:bg-white border border-plum/10")">
-                    @bp.Name
-                  </button>
-                }
-              </div>
-            </div>
-
-            @* Interactive Stickers for Borders *@
-            <div>
-              <p class="text-xs font-semibold text-plum mb-1.5">Add Custom Border Sticker</p>
-              <p class="text-[11px] text-plum/70 mb-2">Tap one to drop it onto your strip border, then drag anywhere!</p>
-              <div class="grid grid-cols-7 gap-1.5">
-                @foreach (var s in stickerPics)
-                {
-                  <button type="button" @onclick="() => AddBorderSticker(s.Id)" title="@($"Add {s.Name} to border")"
-                          class="rounded-lg bg-white/80 p-1 transition hover:scale-110 hover:bg-white shadow-2xs">
-                    <img src="@s.Src" alt="@s.Name" class="block aspect-square w-full" />
-                  </button>
-                }
-              </div>
-              <div class="mt-2.5 flex flex-wrap gap-1.5 text-xs">
-                <button type="button" @onclick='() => BorderStickerAction("bigger")' class="@Ui.Secondary py-1 text-xs">Bigger</button>
-                <button type="button" @onclick='() => BorderStickerAction("smaller")' class="@Ui.Secondary py-1 text-xs">Smaller</button>
-                <button type="button" @onclick='() => BorderStickerAction("rotate")' class="@Ui.Secondary py-1 text-xs">Rotate</button>
-                <button type="button" @onclick='() => BorderStickerAction("delete")' class="@Ui.Secondary py-1 text-xs">Remove</button>
-                <button type="button" @onclick='() => BorderStickerAction("clear")' class="@Ui.Ghost text-xs">Clear</button>
-              </div>
-            </div>
-
-            @* Change Background after photo is taken *@
-            <div>
-              <p class="text-xs font-semibold text-plum mb-1.5">Swap Photo Background</p>
-              <div class="flex gap-2 overflow-x-auto pb-1 nook-scroll-x">
-                @foreach (var b in backdrops)
-                {
-                  <button type="button" @onclick="() => SetPostShootBackground(b.Id)" title="@b.Name"
-                          class="shrink-0 w-16 overflow-hidden rounded-lg border-2 transition @(selectedBg == b.Id ? "border-plum ring-2 ring-plum" : "border-white")">
-                    <img src="@b.Src" alt="@b.Name" class="block aspect-[4/3] w-full object-cover" />
-                  </button>
-                }
-              </div>
-            </div>
-
-            @* Change Filter after photo is taken *@
-            <div>
-              <p class="text-xs font-semibold text-plum mb-1.5">Swap Filter on Strip</p>
-              <div class="flex flex-wrap gap-1.5">
-                @foreach (var f in Filters)
-                {
-                  <button type="button" @onclick="() => SetPostShootFilter(f.Id)"
-                          class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition border shadow-xs @(selectedFilter == f.Id ? "bg-plum text-white shadow-xs scale-105" : $"{f.ColorClass}")">
-                    <span>@((MarkupString)f.Svg)</span>
-                    <span>@f.Name</span>
-                  </button>
-                }
-              </div>
-            </div>
-          </div>
         }
       </aside>
     </div>
