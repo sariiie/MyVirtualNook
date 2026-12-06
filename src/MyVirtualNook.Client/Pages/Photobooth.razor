@@ -38,11 +38,6 @@
           <video @ref="videoEl" playsinline autoplay muted class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"></video>
           <canvas @ref="canvasEl" class="h-full w-full select-none"></canvas>
 
-          @if (state != BoothState.Idle)
-          {
-            <PoseGuideOverlay PackId="@posePack" PoseIndex="@poseIndex" CustomImageUrl="@customPoseUrl" />
-          }
-
           @if (state == BoothState.Idle)
           {
             <div class="absolute inset-0 grid place-items-center bg-blush/60 p-4 sm:p-6 text-center">
@@ -96,8 +91,6 @@
               @(state == BoothState.Done ? "Tip: You can still customize your strip below!" : "Tip: Tap & drag stickers on camera!")
             </span>
           </div>
-
-          <PoseGuideBar @bind-PackId="posePack" @bind-PoseIndex="poseIndex" @bind-CustomImageUrl="customPoseUrl" Disabled="@(state == BoothState.Counting)" />
 
           @* Live customization tabs for the camera *@
           <div class="paper paper-lilac p-5 pt-8">
@@ -492,9 +485,6 @@
     string borderPreset = "none";
     string selectedBg = "none";
     string selectedFilter = "normal";
-    string posePack = "off";
-    int poseIndex;
-    string? customPoseUrl;
     string dateText = DateTime.Now.ToString("MMM d, yyyy");
 
     List<Pic> backdrops = new();
@@ -557,7 +547,6 @@
 
         for (var shot = 0; shot < ShotsPerStrip; shot++)
         {
-            poseIndex = shot;
             for (var c = 3; c >= 1; c--)
             {
                 count = c;
