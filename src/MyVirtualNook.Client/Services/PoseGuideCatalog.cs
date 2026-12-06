@@ -3,11 +3,32 @@ namespace MyVirtualNook.Client.Services;
 public static class PoseGuideCatalog
 {
     public record PoseStep(string Title, string Hint, string Svg);
-    public record PosePack(string Id, string Name, PoseStep[] Poses);
+    public record PosePack(string Id, string Name, PoseStep[] Poses, string? ImageUrl = null);
 
     public static readonly PosePack[] Packs =
     [
         new("off", "Off", []),
+
+        new("monkey-solo", "Monkey Solo", [
+            new("Peace Smile", "Big grin + peace sign!", ""),
+            new("Winky Chin", "Wink one eye + finger on chin!", ""),
+            new("Deep Think", "Look up to the side, finger on lip!", ""),
+            new("Finger Heart", "Huge toothy grin + finger heart!", ""),
+        ], "images/poses/monkey-solo.jpg"),
+
+        new("monkey-duo", "Monkey Duo", [
+            new("Big Heart", "Make a heart over your heads together!", ""),
+            new("Shaka Smiles", "Hang-loose hands + big laughs!", ""),
+            new("Cheek Tilt", "Rest cheeks on hands & tilt heads!", ""),
+            new("Hype Cheer", "Arms up & cheer at the camera!", ""),
+        ], "images/poses/monkey-duo.jpg"),
+
+        new("kawaii-duo", "Kawaii Besties", [
+            new("Hold Heart", "Hold a cute heart together in the middle!", ""),
+            new("Cheek Squish", "Squish your cheeks together happily!", ""),
+            new("Cheek Poke", "Poke your bestie's cheek playfully!", ""),
+            new("Thumbs Up", "Double thumbs up side by side!", ""),
+        ], "images/poses/kawaii-duo.jpg"),
 
         new("cute", "Classic Cute", [
             new("Peace Signs", "Double peace signs near your cheeks!",

@@ -81,7 +81,7 @@ else
 
         @if (stage == Stage.InBooth)
         {
-          <PoseGuideOverlay PackId="@posePack" PoseIndex="@poseIndex" />
+          <PoseGuideOverlay PackId="@posePack" PoseIndex="@poseIndex" CustomImageUrl="@customPoseUrl" />
         }
 
         @* The two camera feeds are hidden. They are drawn onto the canvas after the backgrounds are removed. *@
@@ -135,7 +135,7 @@ else
       </div>
 
       <div class="mt-3">
-        <PoseGuideBar @bind-PackId="posePack" @bind-PoseIndex="poseIndex" Disabled="@(counting || stage == Stage.Joining)" />
+        <PoseGuideBar @bind-PackId="posePack" @bind-PoseIndex="poseIndex" @bind-CustomImageUrl="customPoseUrl" Disabled="@(counting || stage == Stage.Joining)" />
       </div>
 
       @* Live Styling Tabs: Placed directly beneath the camera stage *@
@@ -562,6 +562,7 @@ else
     string borderPreset = "none";
     string posePack = "off";
     int poseIndex;
+    string? customPoseUrl;
     string room = "", joinCode = "", bgId = "cotton", filterId = "normal", connection = "", inviteUrl = "";
     string postShootBg = "cotton", postShootFilter = "normal";
     string? error;

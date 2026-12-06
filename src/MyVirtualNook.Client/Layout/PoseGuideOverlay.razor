@@ -1,7 +1,33 @@
-@if (PackId != "off")
+@if (PackId == "custom" && !string.IsNullOrEmpty(CustomImageUrl))
+{
+  <div class="pointer-events-none absolute left-3 top-3 bottom-3 z-10 flex items-start">
+    <div class="flex max-h-full flex-col overflow-hidden rounded-2xl border-2 border-white/95 bg-white/90 p-1.5 shadow-lg backdrop-blur-xs">
+      <span class="mb-1 rounded-full bg-plum px-2 py-0.5 text-center text-[10px] font-semibold text-white">Your Pose Ref</span>
+      <img src="@CustomImageUrl" alt="Custom pose reference" class="max-h-[260px] sm:max-h-[340px] w-auto rounded-xl object-contain" />
+    </div>
+  </div>
+}
+else if (PackId != "off")
 {
   var pack = PoseGuideCatalog.GetPack(PackId);
-  if (pack.Poses.Length > 0)
+  if (!string.IsNullOrEmpty(pack.ImageUrl))
+  {
+    var idx = Math.Clamp(PoseIndex, 0, Math.Max(0, pack.Poses.Length - 1));
+    var pose = pack.Poses.Length > 0 ? pack.Poses[idx] : null;
+    <div class="pointer-events-none absolute left-3 top-3 bottom-3 z-10 flex items-start">
+      <div class="flex max-h-full flex-col overflow-hidden rounded-2xl border-2 border-white/95 bg-white/92 p-1.5 shadow-lg backdrop-blur-xs max-w-[118px] sm:max-w-[140px]">
+        <div class="mb-1 flex items-center justify-between gap-1">
+          <span class="rounded-full bg-plum px-2 py-0.5 text-[10px] font-semibold text-white">Pose @(idx + 1)/@pack.Poses.Length</span>
+        </div>
+        <img src="@pack.ImageUrl" alt="@pack.Name pose strip" class="max-h-[230px] sm:max-h-[310px] w-full rounded-xl object-contain" />
+        @if (pose is not null)
+        {
+          <p class="mt-1 text-center text-[10px] font-bold leading-tight text-plum truncate">@pose.Title</p>
+        }
+      </div>
+    </div>
+  }
+  else if (pack.Poses.Length > 0)
   {
     var idx = Math.Clamp(PoseIndex, 0, pack.Poses.Length - 1);
     var pose = pack.Poses[idx];
@@ -25,4 +51,5 @@
 @code {
     [Parameter] public string PackId { get; set; } = "off";
     [Parameter] public int PoseIndex { get; set; }
+    [Parameter] public string? CustomImageUrl { get; set; }
 }

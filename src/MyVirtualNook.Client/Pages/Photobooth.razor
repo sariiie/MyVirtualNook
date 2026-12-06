@@ -40,7 +40,7 @@
 
           @if (state != BoothState.Idle)
           {
-            <PoseGuideOverlay PackId="@posePack" PoseIndex="@poseIndex" />
+            <PoseGuideOverlay PackId="@posePack" PoseIndex="@poseIndex" CustomImageUrl="@customPoseUrl" />
           }
 
           @if (state == BoothState.Idle)
@@ -97,7 +97,7 @@
             </span>
           </div>
 
-          <PoseGuideBar @bind-PackId="posePack" @bind-PoseIndex="poseIndex" Disabled="@(state == BoothState.Counting)" />
+          <PoseGuideBar @bind-PackId="posePack" @bind-PoseIndex="poseIndex" @bind-CustomImageUrl="customPoseUrl" Disabled="@(state == BoothState.Counting)" />
 
           @* Live customization tabs for the camera *@
           <div class="paper paper-lilac p-5 pt-8">
@@ -494,6 +494,7 @@
     string selectedFilter = "normal";
     string posePack = "off";
     int poseIndex;
+    string? customPoseUrl;
     string dateText = DateTime.Now.ToString("MMM d, yyyy");
 
     List<Pic> backdrops = new();
