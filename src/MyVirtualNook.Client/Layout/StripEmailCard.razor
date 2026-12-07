@@ -66,16 +66,7 @@
 
           @if (useCustomDate)
           {
-            <div class="rounded-2xl bg-white/70 p-3 ring-1 ring-lilac/40 space-y-2">
-              <input type="datetime-local" @bind="customDateTime" @bind:format="yyyy-MM-ddTHH:mm"
-                     class="@($"{Ui.Input} text-xs")" />
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] font-medium text-plum/60">Quick test:</span>
-                <button type="button" @onclick="() => SetQuickMinutes(1)" class="rounded-full bg-blush/70 px-2 py-0.5 text-[11px] font-semibold text-plum hover:bg-blush">In 1 min</button>
-                <button type="button" @onclick="() => SetQuickMinutes(5)" class="rounded-full bg-blush/70 px-2 py-0.5 text-[11px] font-semibold text-plum hover:bg-blush">In 5 mins</button>
-                <button type="button" @onclick="() => SetQuickMinutes(60)" class="rounded-full bg-sky/70 px-2 py-0.5 text-[11px] font-semibold text-plum hover:bg-sky">In 1 hour</button>
-              </div>
-            </div>
+            <CustomDateTimePicker @bind-Value="customDateTime" Compact="true" />
           }
 
           <p class="text-[11px] text-plum/75">
@@ -142,12 +133,6 @@
         useCustomDate = true;
         if (customDateTime <= DateTime.Now)
             customDateTime = DateTime.Now.AddMinutes(5);
-    }
-
-    void SetQuickMinutes(int mins)
-    {
-        useCustomDate = true;
-        customDateTime = DateTime.Now.AddMinutes(mins);
     }
 
     async Task Submit()

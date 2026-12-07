@@ -1,0 +1,102 @@
+@using System.Globalization
+
+<div class="overflow-hidden rounded-2xl bg-white/70 @(Compact ? "p-3 space-y-2" : "p-3.5 space-y-2.5") ring-1 ring-lilac/40">
+  @if (!Compact)
+  {
+    <span class="block text-xs font-semibold text-plum/80">Pick exact arrival date &amp; time</span>
+  }
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    <label class="block min-w-0">
+      <span class="block text-[11px] font-medium text-plum/70 mb-1">Date</span>
+      <input type="date"
+             value="@dateStr"
+             min="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+             @oninput="OnDateChanged"
+             @onchange="OnDateChanged"
+             class="@($"{Ui.Input} w-full max-w-full min-w-0 {(Compact ? "text-xs" : "text-sm")}")" />
+    </label>
+
+    <label class="block min-w-0">
+      <span class="block text-[11px] font-medium text-plum/70 mb-1">Time</span>
+      <input type="time"
+             value="@timeStr"
+             @oninput="OnTimeChanged"
+             @onchange="OnTimeChanged"
+             class="@($"{Ui.Input} w-full max-w-full min-w-0 {(Compact ? "text-xs" : "text-sm")}")" />
+    </label>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-1.5">
+    <span class="text-[11px] font-medium text-plum/60">Quick test:</span>
+    <button type="button" @onclick="() => SetQuickMinutes(1)"
+            class="rounded-full bg-blush/70 @(Compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs") font-semibold text-plum hover:bg-blush">
+      In 1 min
+    </button>
+    <button type="button" @onclick="() => SetQuickMinutes(5)"
+            class="rounded-full bg-blush/70 @(Compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs") font-semibold text-plum hover:bg-blush">
+      In 5 mins
+    </button>
+    <button type="button" @onclick="() => SetQuickMinutes(60)"
+            class="rounded-full bg-sky/70 @(Compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs") font-semibold text-plum hover:bg-sky">
+      In 1 hour
+    </button>
+  </div>
+</div>
+
+@code {
+    [Parameter] public DateTime Value { get; set; } = DateTime.Now.AddHours(1);
+    [Parameter] public EventCallback<DateTime> ValueChanged { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    string dateStr = "";
+    string timeStr = "";
+
+    protected override void OnParametersSet()
+    {
+        var v = Value == default ? DateTime.Now.AddHours(1) : Value;
+        dateStr = v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        timeStr = v.ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    async Task OnDateChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        if (DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+        {
+            dateStr = raw;
+            var t = TimeOnly.TryParseExact(timeStr, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedT)
+                ? parsedT
+                : TimeOnly.FromDateTime(Value);
+            await Emit(d, t);
+        }
+    }
+
+    async Task OnTimeChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        if (TimeOnly.TryParseExact(raw, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+        {
+            timeStr = t.ToString("HH:mm", CultureInfo.InvariantCulture);
+            var d = DateOnly.TryParseExact(dateStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedD)
+                ? parsedD
+                : DateOnly.FromDateTime(Value);
+            await Emit(d, t);
+        }
+    }
+
+    async Task SetQuickMinutes(int minutes)
+    {
+        var target = DateTime.Now.AddMinutes(minutes);
+        var clean = new DateTime(target.Year, target.Month, target.Day, target.Hour, target.Minute, 0, DateTimeKind.Local);
+        await ValueChanged.InvokeAsync(clean);
+    }
+
+    Task Emit(DateOnly d, TimeOnly t)
+    {
+        var clean = new DateTime(d.Year, d.Month, d.Day, t.Hour, t.Minute, 0, DateTimeKind.Local);
+        return ValueChanged.InvokeAsync(clean);
+    }
+}
